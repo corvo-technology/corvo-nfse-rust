@@ -16,6 +16,16 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// What each run of a schedule issues.
+    ScheduleDocumentType {
+        /// An NFS-e.
+        Nfse => "nfse",
+        /// An NF-e.
+        Nfe => "nfe",
+    }
+}
+
+wire_enum! {
     /// State of a schedule.
     ScheduleStatus {
         /// Will run.
@@ -57,6 +67,9 @@ pub struct Schedule {
     pub id: String,
     /// Company that issues.
     pub company_id: String,
+    /// What each run issues: an NFS-e or an NF-e.
+    #[serde(rename = "type", default)]
+    pub document_type: Option<ScheduleDocumentType>,
     /// `once` or `recurring`.
     pub kind: ScheduleKind,
     /// State.
@@ -120,6 +133,8 @@ pub struct ScheduleListParams {
     pub status: Option<ScheduleStatus>,
     /// Only schedules of this company.
     pub company_id: Option<String>,
+    /// Only schedules that issue this kind of note.
+    pub document_type: Option<ScheduleDocumentType>,
     /// Page size (1–1000, default 50).
     pub limit: Option<u16>,
     /// Opaque cursor from a previous page.

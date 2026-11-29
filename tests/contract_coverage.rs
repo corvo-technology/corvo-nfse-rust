@@ -467,6 +467,108 @@ const IMPLEMENTED: &[(&str, &str, &str, &str)] = &[
         "/webhooks/{id}/test",
         "webhooks.test",
     ),
+    (
+        "companies_getNfeSettings",
+        "GET",
+        "/companies/{id}/nfe-settings",
+        "companies.nfe_settings",
+    ),
+    (
+        "companies_updateNfeSettings",
+        "PUT",
+        "/companies/{id}/nfe-settings",
+        "companies.update_nfe_settings",
+    ),
+    (
+        "dpsSequence_check",
+        "POST",
+        "/companies/{id}/dps-sequence/check",
+        "dps_sequence.check",
+    ),
+    (
+        "dpsSequence_confirm",
+        "POST",
+        "/companies/{id}/dps-sequence/confirm",
+        "dps_sequence.confirm",
+    ),
+    (
+        "integrationOperations_listPending",
+        "GET",
+        "/integrations/operations",
+        "integration_operations.list_pending",
+    ),
+    (
+        "integrationOperations_get",
+        "GET",
+        "/integrations/operations/{id}",
+        "integration_operations.get",
+    ),
+    (
+        "integrationOperations_ignore",
+        "POST",
+        "/integrations/operations/{id}/ignore",
+        "integration_operations.ignore",
+    ),
+    (
+        "integrationOperations_resolve",
+        "POST",
+        "/integrations/operations/{id}/resolve",
+        "integration_operations.resolve",
+    ),
+    (
+        "invoices_getByExternalId",
+        "GET",
+        "/invoices/external/{externalId}",
+        "invoices.get_by_external_id",
+    ),
+    (
+        "invoices_listInutilizations",
+        "GET",
+        "/invoices/inutilizations",
+        "invoices.list_inutilizations",
+    ),
+    (
+        "invoices_createInutilization",
+        "POST",
+        "/invoices/inutilizations",
+        "invoices.inutilize",
+    ),
+    (
+        "invoices_numberGaps",
+        "GET",
+        "/invoices/number-gaps",
+        "invoices.number_gaps",
+    ),
+    (
+        "invoices_validate",
+        "POST",
+        "/invoices/validate",
+        "invoices.validate_nfe",
+    ),
+    (
+        "invoices_correct",
+        "POST",
+        "/invoices/{id}/corrections",
+        "invoices.correct",
+    ),
+    (
+        "invoices_discard",
+        "POST",
+        "/invoices/{id}/discard",
+        "invoices.discard",
+    ),
+    (
+        "invoices_sync",
+        "POST",
+        "/invoices/{id}/sync",
+        "invoices.sync",
+    ),
+    (
+        "invoices_resubmit",
+        "PUT",
+        "/invoices/{id}",
+        "invoices.resubmit_nfe",
+    ),
 ];
 
 fn spec() -> Value {
@@ -489,9 +591,9 @@ fn spec_operations() -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn spec_is_contract_0_3_0_with_94_operations() {
-    assert_eq!(spec()["info"]["version"], "0.3.0");
-    assert_eq!(spec_operations().len(), 94);
+fn spec_is_contract_0_4_0_with_111_operations() {
+    assert_eq!(spec()["info"]["version"], "0.4.0");
+    assert_eq!(spec_operations().len(), 111);
 }
 
 #[test]

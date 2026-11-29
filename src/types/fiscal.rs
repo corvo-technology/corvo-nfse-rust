@@ -417,3 +417,23 @@ pub struct DpsSequenceSetParams {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_number: Option<i64>,
 }
+
+/// Whether the next DPS numbers are free at the government
+/// ([`DpsSequenceResource::check`](crate::DpsSequenceResource::check)).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DpsNumberingCheck {
+    /// DPS series.
+    pub series: String,
+    /// The number the next note would take.
+    pub next_number: i64,
+    /// Numbers, from `next_number` on, that the government already has.
+    pub used_numbers: Vec<i64>,
+    /// First number that is free for sure.
+    pub suggested_next: i64,
+    /// `true` when every number asked was used, so more may be used after
+    /// `suggested_next`.
+    pub more_may_be_used: bool,
+    /// When it was checked (RFC 3339).
+    pub checked_at: Option<String>,
+}

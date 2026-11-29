@@ -6,7 +6,8 @@ use crate::transport::{push_query, RequestSpec};
 use crate::types::integration::{
     CompleteCustomerParams, IntegrationConnection, IntegrationConnectionCreateParams,
     IntegrationConnectionCreated, IntegrationEvent, IntegrationOperation,
-    IntegrationOperationRetry, IntegrationProvider, IntegrationRule, IntegrationRuleInput,
+    IntegrationOperationDetail, IntegrationOperationResolved, IntegrationOperationRetry,
+    IntegrationProvider, IntegrationRule, IntegrationRuleInput, ResolveOperationParams,
 };
 
 use std::collections::BTreeMap;
@@ -188,6 +189,53 @@ pub struct IntegrationOperations<'c> {
 impl<'c> IntegrationOperations<'c> {
     pub(crate) fn new(transport: &'c crate::transport::Transport) -> Self {
         Self { transport }
+    }
+
+    /// The sales of every connection that wait for you: no invoice yet and
+    /// `fiscal_status` `needs_attention`, newest first
+    /// (`GET /integrations/operations`). `environment` is `test` or `live`
+    /// (default `live`; an API key uses its own); `limit` is 1 to 100
+    /// (default 50).
+    pub async fn list_pending(
+        &self,
+        environment: Option<&str>,
+        limit: Option<u32>,
+    ) -> Result<Vec<IntegrationOperation>, CorvoError> {
+        let mut query = Vec::new();
+        push_query(&mut query, "environment", environment.map(str::to_owned));
+        push_query(&mut query, "limit", limit.map(|l| l.to_string()));
+        let spec = RequestSpec::get("/integrations/operations").query(query);
+        self.transport.request_json(&spec).await
+    }
+
+    /// One sale with the service its invoice would carry
+    /// (`GET /integrations/operations/:id`).
+    pub async fn get(&self, id: &str) -> Result<IntegrationOperationDetail, CorvoError> {
+        let spec = RequestSpec::get(&format!("/integrations/operations/{}", encode(id)));
+        self.transport.request_json(&spec).await
+    }
+
+    /// Mark a sale as one that needs no invoice
+    /// (`POST /integrations/operations/:id/ignore`). The reason (up to 200
+    /// characters) is kept in the audit trail. Fails with 409
+    /// `OPERATION_HAS_INVOICE` when it already has one.
+    pub async fn ignore(&self, id: &str, reason: &str) -> Result<IntegrationOperation, CorvoError> {
+        let spec = RequestSpec::post(&format!("/integrations/operations/{}/ignore", encode(id)))
+            .json(&json!({ "reason": reason }))?;
+        self.transport.request_json(&spec).await
+    }
+
+    /// Complete the data of a sale that waits for you and issue its invoice
+    /// (`POST /integrations/operations/:id/resolve`). Safe to repeat: a sale
+    /// never gets two invoices.
+    pub async fn resolve(
+        &self,
+        id: &str,
+        params: &ResolveOperationParams,
+    ) -> Result<IntegrationOperationResolved, CorvoError> {
+        let spec = RequestSpec::post(&format!("/integrations/operations/{}/resolve", encode(id)))
+            .json(params)?;
+        self.transport.request_json(&spec).await
     }
 
     /// Fill in the customer of an operation waiting for it

@@ -230,20 +230,25 @@ impl Transport {
 
     fn build_url(&self, path: &str, query: &[(String, String)]) -> Result<Url, CorvoError> {
         let mut url = self.base_url.clone();
-        {
-            let mut segments = url.path_segments_mut().map_err(|_| {
-                CorvoError::InvalidUrl(format!("base URL cannot be a base: {}", self.base_url))
-            })?;
-            segments.pop_if_empty();
-            if !self.prefix.is_empty() {
-                for segment in self.prefix.split('/').filter(|s| !s.is_empty()) {
-                    segments.push(segment);
-                }
-            }
-            for segment in path.split('/').filter(|s| !s.is_empty()) {
-                segments.push(segment);
-            }
+        if url.cannot_be_a_base() {
+            return Err(CorvoError::InvalidUrl(format!(
+                "base URL cannot be a base: {}",
+                self.base_url
+            )));
         }
+        // Callers pass segments already percent-encoded (`encode`), so build the
+        // path as a string: pushing them as segments would encode `%` again.
+        let mut full = url.path().trim_end_matches('/').to_owned();
+        for segment in self
+            .prefix
+            .split('/')
+            .chain(path.split('/'))
+            .filter(|s| !s.is_empty())
+        {
+            full.push('/');
+            full.push_str(segment);
+        }
+        url.set_path(&full);
         if !query.is_empty() {
             url.query_pairs_mut()
                 .extend_pairs(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));

@@ -468,6 +468,7 @@ async fn invoice_list_query_params_pass_through() {
             customer_tax_id: None,
             limit: Some(3),
             cursor: None,
+            ..Default::default()
         })
         .await
         .expect("list invoices");

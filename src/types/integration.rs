@@ -104,6 +104,15 @@ pub struct CredentialField {
     /// Whether it is shown only once.
     #[serde(default)]
     pub reveal_once: Option<bool>,
+    /// Whether it goes after the URL.
+    #[serde(default)]
+    pub after_url: Option<bool>,
+    /// Whether it can be left empty.
+    #[serde(default)]
+    pub optional: Option<bool>,
+    /// The values it accepts, when it is a choice.
+    #[serde(default)]
+    pub options: Vec<String>,
 }
 
 /// How to set up the webhook on the platform, by language.
@@ -131,6 +140,9 @@ pub struct IntegrationProvider {
     pub supported_flows: Vec<String>,
     /// How to set up the webhook.
     pub webhook_instructions: WebhookInstructions,
+    /// Events of the platform the connector listens to.
+    #[serde(default)]
+    pub webhook_events: Vec<String>,
 }
 
 /// A connection between a company and a payment platform.
@@ -249,6 +261,9 @@ pub struct IntegrationEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IntegrationOperationCustomer {
+    /// Address of the customer, when known.
+    #[serde(default)]
+    pub address: Option<IntegrationOperationAddress>,
     /// Name.
     pub name: Option<String>,
     /// E-mail.
@@ -259,12 +274,45 @@ pub struct IntegrationOperationCustomer {
     pub tax_id_masked: bool,
 }
 
+/// Address of the customer of an operation (everything optional).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntegrationOperationAddress {
+    /// City.
+    #[serde(default)]
+    pub city: Option<String>,
+    /// Country.
+    #[serde(default)]
+    pub country: Option<String>,
+    /// IBGE municipality code.
+    #[serde(default)]
+    pub municipality_code: Option<String>,
+    /// State.
+    #[serde(default)]
+    pub state: Option<String>,
+    /// Street.
+    #[serde(default)]
+    pub street: Option<String>,
+    /// CEP.
+    #[serde(default)]
+    pub zip: Option<String>,
+}
+
 /// An operation (sale) and its invoice status.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IntegrationOperation {
     /// Unique id.
     pub id: String,
+    /// Connection the sale came from.
+    #[serde(default)]
+    pub connection_id: Option<String>,
+    /// Provider id, for example `woovi`.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Environment.
+    #[serde(default)]
+    pub environment: Option<Environment>,
     /// Amount in centavos.
     pub amount_cents: i64,
     /// Why it is blocked.
@@ -315,4 +363,132 @@ pub struct CompleteCustomerParams {
     /// Name (up to 200 characters).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+}
+
+/// The service an operation would invoice.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationService {
+    /// Service code (cTribNac, 6 digits).
+    pub code: Option<String>,
+    /// Description.
+    pub description: Option<String>,
+}
+
+/// One sale with the service its invoice would carry
+/// ([`IntegrationOperations::get`](crate::IntegrationOperations::get)).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntegrationOperationDetail {
+    /// Unique id.
+    pub id: String,
+    /// Connection the sale came from.
+    pub connection_id: String,
+    /// Provider id.
+    pub provider: String,
+    /// Environment.
+    pub environment: Environment,
+    /// Key on the platform.
+    pub operation_key: String,
+    /// Sale state.
+    pub commercial_state: CommercialState,
+    /// Invoice state.
+    pub fiscal_status: OperationFiscalStatus,
+    /// Why it is blocked.
+    pub block_reason: Option<String>,
+    /// Amount in centavos.
+    pub amount_cents: i64,
+    /// Currency.
+    pub currency: String,
+    /// Customer (free-form), when known.
+    pub customer: Option<serde_json::Value>,
+    /// When it was paid (RFC 3339).
+    pub paid_at: Option<String>,
+    /// Invoice issued.
+    pub invoice_id: Option<String>,
+    /// Creation timestamp (RFC 3339).
+    pub created_at: String,
+    /// Last update timestamp (RFC 3339).
+    pub updated_at: String,
+    /// The service the invoice would carry.
+    pub service: OperationService,
+    /// What the last attempt said, when it was refused.
+    pub last_error: Option<String>,
+    /// Whether the invoice would be e-mailed to the customer.
+    pub send_email: bool,
+}
+
+/// Address to complete a sale ([`ResolveOperationParams`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaleAddress {
+    /// City (up to 60 characters).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    /// Country, 2 letters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    /// IBGE municipality code, 7 digits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub municipality_code: Option<String>,
+    /// State, 2 letters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// Street.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub street: Option<String>,
+    /// CEP, 8 digits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zip: Option<String>,
+}
+
+/// Customer to complete a sale.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaleCustomer {
+    /// CPF or CNPJ.
+    pub tax_id: String,
+    /// Name (up to 200 characters).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// E-mail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// Address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<SaleAddress>,
+}
+
+/// Service to complete a sale.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaleService {
+    /// Service code (cTribNac), 6 digits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// Description (up to 200 characters).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// Body of [`IntegrationOperations::resolve`](crate::IntegrationOperations::resolve).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolveOperationParams {
+    /// The customer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub customer: Option<SaleCustomer>,
+    /// The service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<SaleService>,
+    /// Whether to e-mail the invoice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send_email: Option<bool>,
+}
+
+/// Result of resolving a sale: the attempt to issue and the sale.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntegrationOperationResolved {
+    /// What happened when the invoice was issued.
+    pub outcome: IntegrationOperationRetry,
+    /// The sale.
+    pub operation: IntegrationOperation,
 }

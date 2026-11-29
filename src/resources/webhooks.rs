@@ -137,6 +137,10 @@ fn list_query(params: &WebhookDeliveryListParams) -> Vec<(String, String)> {
         "environment",
         params.environment.map(|e| e.as_str().to_owned()),
     );
+    push_query(&mut query, "invoice_id", params.invoice_id.clone());
+    push_query(&mut query, "document_id", params.document_id.clone());
+    push_query(&mut query, "event_type", params.event_type.clone());
+    push_query(&mut query, "status", params.status.clone());
     push_query(&mut query, "limit", params.limit.map(|l| l.to_string()));
     push_query(&mut query, "cursor", params.cursor.clone());
     query

@@ -2,6 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Address of a saved customer, the one that fills the NF-e recipient (CEP
+/// with 8 digits).
+pub type CustomerAddress = crate::types::nfe::NfeAddress;
+
 /// A customer saved from a previous invoice.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -12,6 +16,15 @@ pub struct SavedCustomer {
     pub name: String,
     /// E-mail, when known.
     pub email: Option<String>,
+    /// Address used to fill the NF-e recipient.
+    #[serde(default)]
+    pub address: Option<CustomerAddress>,
+    /// 1 ICMS contributor, 2 exempt, 9 non-contributor.
+    #[serde(rename = "indIeDest", default)]
+    pub ind_ie_dest: Option<u8>,
+    /// State registration (IE).
+    #[serde(default)]
+    pub state_registration: Option<String>,
     /// When it was last used on an invoice (RFC 3339).
     pub last_used_at: String,
     /// Creation timestamp (RFC 3339).
@@ -41,4 +54,17 @@ pub struct CustomerUpdateParams {
     /// New e-mail; `Some(None)` clears it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<Option<String>>,
+    /// New NF-e address; `Some(None)` removes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<Option<CustomerAddress>>,
+    /// 1 contributor, 2 exempt, 9 non-contributor; `Some(None)` removes it.
+    #[serde(rename = "indIeDest", default, skip_serializing_if = "Option::is_none")]
+    pub ind_ie_dest: Option<Option<u8>>,
+    /// State registration (IE, up to 20 characters); `Some(None)` removes it.
+    #[serde(
+        rename = "stateRegistration",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub state_registration: Option<Option<String>>,
 }
