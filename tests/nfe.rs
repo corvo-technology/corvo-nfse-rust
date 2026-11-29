@@ -498,7 +498,10 @@ async fn get_by_external_id_encodes_the_id_and_reports_ambiguity() {
         409,
         json!({
             "statusCode": 409, "code": "EXTERNAL_ID_AMBIGUOUS", "message": "more than one",
-            "details": { "matches": [{ "id": UUID, "type": "nfe" }] }
+            "details": [
+                { "id": UUID, "type": "nfe", "status": "authorized", "createdAt": "2026-11-01T10:00:00.000Z" },
+                { "id": "b-2", "type": "nfse", "status": "issued", "createdAt": "2026-11-02T10:00:00.000Z" }
+            ]
         }),
     )
     .await;
@@ -509,6 +512,16 @@ async fn get_by_external_id_encodes_the_id_and_reports_ambiguity() {
         .unwrap_err();
     assert_eq!(err.status(), 409);
     assert_eq!(err.code(), "EXTERNAL_ID_AMBIGUOUS");
+    let matches = err.details();
+    assert_eq!(matches.len(), 2);
+    assert_eq!(matches[0].id.as_deref(), Some(UUID));
+    assert_eq!(matches[0].kind.as_deref(), Some("nfe"));
+    assert_eq!(matches[0].status.as_deref(), Some("authorized"));
+    assert_eq!(matches[1].kind.as_deref(), Some("nfse"));
+    assert_eq!(
+        matches[1].created_at.as_deref(),
+        Some("2026-11-02T10:00:00.000Z")
+    );
 
     let (_server, corvo) = setup(
         "GET",

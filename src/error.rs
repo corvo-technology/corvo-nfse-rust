@@ -5,15 +5,37 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A single field-level validation detail attached to an API error.
+/// A single entry of the `details` array of an API error.
+///
+/// Most entries are field-level validation errors (`field`, `code`,
+/// `message`). On the 409 `EXTERNAL_ID_AMBIGUOUS` of
+/// [`Invoices::get_by_external_id`](crate::Invoices::get_by_external_id) each
+/// entry is a matching note instead (`id`, `kind`, `status`, `created_at`).
+/// The fields that do not apply to an entry are empty (`""` or `None`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ErrorDetail {
     /// The request field that failed validation.
+    #[serde(default)]
     pub field: String,
     /// Stable machine-readable code for this field error.
+    #[serde(default)]
     pub code: String,
     /// Human-readable description of the field error.
+    #[serde(default)]
     pub message: String,
+    /// Id of a matching note (409 `EXTERNAL_ID_AMBIGUOUS`).
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Type of a matching note: `nfse`, `nfe` or `nfce` (JSON `type`).
+    #[serde(default, rename = "type")]
+    pub kind: Option<String>,
+    /// Status of a matching note.
+    #[serde(default)]
+    pub status: Option<String>,
+    /// Creation time of a matching note (ISO 8601).
+    #[serde(default)]
+    pub created_at: Option<String>,
 }
 
 /// The unified error type of the SDK.
@@ -78,6 +100,15 @@ impl CorvoError {
             CorvoError::Timeout => "timeout",
             CorvoError::InvalidUrl(_) => "invalid_url",
             CorvoError::Config(_) => "configuration",
+        }
+    }
+
+    /// The `details` of an API error (empty for any other error). On the 409
+    /// `EXTERNAL_ID_AMBIGUOUS` they list the matching notes.
+    pub fn details(&self) -> &[ErrorDetail] {
+        match self {
+            CorvoError::Api { details, .. } => details.as_slice(),
+            _ => &[],
         }
     }
 

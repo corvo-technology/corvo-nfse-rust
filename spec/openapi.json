@@ -2466,6 +2466,18 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Send `sefaz` to ask the SEFAZ now and fill `readiness` with the live answer.",
+            "in": "query",
+            "name": "check",
+            "required": false,
+            "schema": {
+              "enum": [
+                "sefaz"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2500,6 +2512,9 @@
                 "$ref": "#/components/headers/X-Request-Id"
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
             "$ref": "#/components/responses/Error401"
@@ -6381,13 +6396,13 @@
             "schema": {
               "enum": [
                 "failed",
+                "queued",
                 "authorized",
                 "rejected",
                 "cancelled",
                 "processing",
                 "manual_review",
                 "retry_pending",
-                "queued",
                 "reconciliation_required",
                 "cancelling"
               ],
@@ -6527,7 +6542,7 @@
         ]
       },
       "post": {
-        "description": "Issues an NFS-e for a company. Issuing is asynchronous: the answer is 202 with the invoice `queued`, and the final result comes by webhook or by polling `GET /invoices/{id}`. In `live`, each accepted invoice reserves one credit. With `options.type` `SCHEDULE` or `RECURRING` nothing is issued now: the answer is the schedule (see Schedules). Send `Idempotency-Key` to make retries safe. A test key issues on the restricted-production environment, with no fiscal value.\n\n**With `type: \"nfe\"`:** Issues an NF-e (model 55, Simples Nacional, homologation only). The answer is asynchronous: `202` with the `id` and `status: queued`; the result comes by webhook (`nfe.document.*`) or by `GET /invoices/{id}`. Same body as `POST /invoices/validate`, which is the way to check a note without issuing it.\n\n`Idempotency-Key` (1 to 200 characters) is **required**: without it the answer is `400 IDEMPOTENCY_KEY_REQUIRED`. Repeating a key with the same body answers `200` with the same `id` and `replayed: true`; with another body, `409 IDEMPOTENCY_KEY_REUSED`.\n\nEverything that can be refused is refused here with `422` and nothing is saved or charged: `type` `validation` (fix the fields in `details`) or `configuration` (`COMPANY_NFE_INCOMPLETE`, `NFE_PRODUCTION_DISABLED`; a NFC-e from a state that has no NFC-e addresses yet answers `UF_NOT_ENABLED`). Every workspace can issue in `test`; in `live` the answer is `NFE_PRODUCTION_DISABLED` until production is turned on. In `live`, each accepted NF-e reserves one credit, given back if the note ends rejected, denied or discarded.\n\n**Scheduling an NF-e:** with `options.type` `SCHEDULE` or `RECURRING` (and `competenceDate` as the day of the first run) nothing is issued now: the whole NF-e is checked as `POST /invoices/validate` does, and the answer is `202` with the schedule (`type: \"nfe\"`). Each run, at 09:00 America/Sao_Paulo on business days, issues the NF-e as it was saved: items and prices stay as they are, because Corvo does not control stock. The credit is used at the run. If the SEFAZ is down at the run, the note is queued as usual; if the note is refused (invalid, company not ready, production closed, no credits), the attempt fails and the third failure in a row pauses the schedule. A NFC-e cannot be scheduled: it answers `422 INVOICE_OPERATION_NOT_SUPPORTED`.\n\n**With `type: \"nfce\"`:** Issues a NFC-e (model 65, sale to the final consumer, Simples Nacional, homologation only, QR Code v3 online, no CSC). Same body as the dry-run `POST /invoices/validate` with `type: \"nfce\"`; the consumer is optional. Same rules as the NF-e: `Idempotency-Key` required, `202` with `{ type: \"nfce\", id, status: \"queued\" }`, the result by webhook (`nfce.document.*`) or `GET /invoices/{id}`, one credit reserved in `live`. The note carries `qrCode` and `urlChave` once the first attempt is built.\n\n**Off-line NFC-e (`contingency: \"offline\"`):** the PDV asks for the contingency `tpEmis` 9. Corvo numbers, signs and answers **`201` at once** with `{ type: \"nfce\", id, status: \"contingency_pending\", accessKey, qrCode, xmlUrl, pdfUrl }`; the DANFCE says \"EMITIDA EM CONTING\u00caNCIA\". Nothing is sent to the SEFAZ in this call: Corvo transmits when the authority answers and warns by e-mail and by webhook `nfce.contingency.deadline_near` after 20 hours (the limit is 24). Without `contingency`, a company that turned on \"issue off-line automatically\" gets the same answer when the SEFAZ cannot be reached; otherwise the NFC-e goes the normal way. A state with no off-line QR Code address answers `422 NFCE_OFFLINE_NOT_AVAILABLE`. The note can still be rejected after it was handed to the consumer: fix it with `PUT /invoices/{id}` (only the description, barcode, NCM, CEST, unit and `additionalInfo` may change, `422 NFCE_CONTINGENCY_FIELD_LOCKED` otherwise).\n\nPermission: `nfse.invoices.issue` or `nfe.documents.issue`.",
+        "description": "Issues an NFS-e for a company. Issuing is asynchronous: the answer is 202 with the invoice `queued`, and the final result comes by webhook or by polling `GET /invoices/{id}`. In `live`, each accepted invoice reserves one credit. With `options.type` `SCHEDULE` or `RECURRING` nothing is issued now: the answer is the schedule (see Schedules). Send `Idempotency-Key` to make retries safe. A test key issues on the restricted-production environment, with no fiscal value.\n\n**With `type: \"nfe\"`:** Issues an NF-e (model 55, Simples Nacional, homologation only). The answer is asynchronous: `202` with the `id` and `status: queued`; the result comes by webhook (`nfe.document.*`) or by `GET /invoices/{id}`. Same body as `POST /invoices/validate`, which is the way to check a note without issuing it.\n\n`Idempotency-Key` (1 to 200 characters) is **required**: without it the answer is `400 IDEMPOTENCY_KEY_REQUIRED`. Repeating a key with the same body answers `200` with the same `id` and `replayed: true`; with another body, `409 IDEMPOTENCY_KEY_REUSED`.\n\nEverything that can be refused is refused here with `422` and nothing is saved or charged: `type` `validation` (fix the fields in `details`) or `configuration` (`COMPANY_NFE_INCOMPLETE`, `NFE_PRODUCTION_DISABLED`; a NFC-e from a state that has no NFC-e addresses yet answers `UF_NOT_ENABLED`). Every workspace can issue in `test`; in `live` the answer is `NFE_PRODUCTION_DISABLED` until production is turned on. In `live`, each accepted NF-e reserves one credit, given back if the note ends rejected, denied or discarded.\n\n**Scheduling an NF-e:** with `options.type` `SCHEDULE` or `RECURRING` (and `competenceDate` as the day of the first run) nothing is issued now: the whole NF-e is checked as `POST /invoices/validate` does, and the answer is `202` with the schedule (`type: \"nfe\"`). Each run, at 09:00 America/Sao_Paulo on business days, issues the NF-e as it was saved: items and prices stay as they are, because Corvo does not control stock. The credit is used at the run. If the SEFAZ is down at the run, the note is queued as usual; if the note is refused (invalid, company not ready, production closed, no credits), the attempt fails and the third failure in a row pauses the schedule. A NFC-e cannot be scheduled: it answers `422 INVOICE_OPERATION_NOT_SUPPORTED`.\n\n**With `type: \"nfce\"`:** Issues a NFC-e (model 65, sale to the final consumer, Simples Nacional, homologation only, QR Code v3 online, no CSC). Same body as the dry-run `POST /invoices/validate` with `type: \"nfce\"`; the consumer is optional. Same rules as the NF-e: `Idempotency-Key` required, `202` with `{ type: \"nfce\", id, status: \"queued\" }`, the result by webhook (`nfce.document.*`) or `GET /invoices/{id}`, one credit reserved in `live`. The note carries `qrCode` and `urlChave` once the first attempt is built.\n\n**Off-line NFC-e (`contingency: \"offline\"`):** the PDV asks for the contingency `tpEmis` 9. Corvo numbers, signs and answers **`201` at once** with `{ type: \"nfce\", id, status: \"contingency_pending\", accessKey, qrCode, xmlUrl, pdfUrl }`; the DANFCE says \"EMITIDA EM CONTINGÊNCIA\". Nothing is sent to the SEFAZ in this call: Corvo transmits when the authority answers and warns by e-mail and by webhook `nfce.contingency.deadline_near` after 20 hours (the limit is 24). Without `contingency`, a company that turned on \"issue off-line automatically\" gets the same answer when the SEFAZ cannot be reached; otherwise the NFC-e goes the normal way. A state with no off-line QR Code address answers `422 NFCE_OFFLINE_NOT_AVAILABLE`. The note can still be rejected after it was handed to the consumer: fix it with `PUT /invoices/{id}` (only the description, barcode, NCM, CEST, unit and `additionalInfo` may change, `422 NFCE_CONTINGENCY_FIELD_LOCKED` otherwise).\n\nPermission: `nfse.invoices.issue` or `nfe.documents.issue`.",
         "operationId": "invoices_create",
         "parameters": [
           {
@@ -6811,6 +6826,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NfeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -7073,6 +7098,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectNfe"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "202": {
             "content": {
@@ -7549,7 +7584,7 @@
     },
     "/invoices/{id}/pdf": {
       "get": {
-        "description": "The DANFSe PDF. Available once `documentsStatus` is `ready`.\n\n**For an NF-e:** The DANFE, portrait A4. A test company gets the mark `SEM VALOR FISCAL`; a cancelled NF-e gets `CANCELADA`. Available once `documentsReady` is `true`; before that, `409 DOCUMENTS_NOT_READY`. \n\n**For a NFC-e:** The DANFCE, the cupom of the sale: 80 mm wide (thermal-printer width, one page as tall as it needs) by default, or an A4 sheet with `?layout=a4`. The QR Code is drawn in the PDF. A test company gets `EMITIDA EM AMBIENTE DE HOMOLOGA\u00c7\u00c3O - SEM VALOR FISCAL`; a cancelled NFC-e gets `NFC-e CANCELADA`. Available once `documentsReady` is `true`; before that, `409 DOCUMENTS_NOT_READY`. `layout` is ignored for NFS-e and NF-e.\n\nPermission: `nfse.invoices.view` or `nfe.documents.view`.",
+        "description": "The DANFSe PDF. Available once `documentsStatus` is `ready`.\n\n**For an NF-e:** The DANFE, portrait A4. A test company gets the mark `SEM VALOR FISCAL`; a cancelled NF-e gets `CANCELADA`. Available once `documentsReady` is `true`; before that, `409 DOCUMENTS_NOT_READY`. \n\n**For a NFC-e:** The DANFCE, the cupom of the sale: 80 mm wide (thermal-printer width, one page as tall as it needs) by default, or an A4 sheet with `?layout=a4`. The QR Code is drawn in the PDF. A test company gets `EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL`; a cancelled NFC-e gets `NFC-e CANCELADA`. Available once `documentsReady` is `true`; before that, `409 DOCUMENTS_NOT_READY`. `layout` is ignored for NFS-e and NF-e.\n\nPermission: `nfse.invoices.view` or `nfe.documents.view`.",
         "operationId": "invoices_downloadPdf",
         "parameters": [
           {
@@ -8034,7 +8069,14 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/InvoiceCalculation"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/InvoiceCalculation"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ProductCalculation"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -8140,7 +8182,7 @@
     },
     "/invoices/external/{externalId}": {
       "get": {
-        "description": "Finds a note by your own reference, the `externalId` you sent when issuing, and answers exactly like `GET /invoices/{id}`: the same body, with `type` telling NFS-e, NF-e or NFC-e. It searches every type your key can read, in the environment of the key.\n\nAn `externalId` is not unique. When more than one note has it, the answer is `409` with the code `EXTERNAL_ID_AMBIGUOUS` and `details.matches` (`id`, `type`, `status`, `createdAt`): read the one you want with `GET /invoices/{id}`. When none has it, `404`.\n\nPermission: `nfse.invoices.view` or `nfe.documents.view`.",
+        "description": "Finds a note by your own reference, the `externalId` you sent when issuing, and answers exactly like `GET /invoices/{id}`: the same body, with `type` telling NFS-e, NF-e or NFC-e. It searches every type your key can read, in the environment of the key.\n\nAn `externalId` is not unique. When more than one note has it, the answer is `409` with the code `EXTERNAL_ID_AMBIGUOUS` and `details`, an array with one entry per match (`id`, `type`, `status`, `createdAt`): read the one you want with `GET /invoices/{id}`. When none has it, `404`.\n\nPermission: `nfse.invoices.view` or `nfe.documents.view`.",
         "operationId": "invoices_getByExternalId",
         "parameters": [
           {
@@ -8372,6 +8414,35 @@
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InutilizeNfe"
+                  },
+                  {
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "nfe",
+                          "nfce"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -8745,6 +8816,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "nfce": "#/components/schemas/NfceInvoiceRequest",
+                    "nfe": "#/components/schemas/NfeInvoiceRequest"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NfeInvoiceRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NfceInvoiceRequest"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -10691,7 +10786,7 @@
             ]
           },
           "details": {
-            "description": "Extra data. For `ERROR_VALIDATION`: a list of `{ field, code, message }`.",
+            "description": "Extra data. For `ERROR_VALIDATION`: a list of `{ field, code, message }`. For `ERROR_EXTERNAL_ID_AMBIGUOUS`: a list of `{ id, type, status, createdAt }`, one per note.",
             "oneOf": [
               {
                 "additionalProperties": true,
@@ -10703,10 +10798,29 @@
                     "code": {
                       "type": "string"
                     },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
                     "field": {
                       "type": "string"
                     },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "enum": [
+                        "nfse",
+                        "nfe",
+                        "nfce"
+                      ],
                       "type": "string"
                     }
                   },
@@ -11259,10 +11373,26 @@
         ],
         "type": "object"
       },
+      "CalculationWarning": {
+        "properties": {
+          "code": {
+            "example": "IBPT_NCM_NOT_FOUND",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
       "CancelInvoice": {
         "properties": {
           "description": {
-            "description": "Required (15\u2013255 characters) to cancel an authorized NFS-e or an invoice being issued (processing); optional for a queued invoice.",
+            "description": "Required (15–255 characters) to cancel an authorized NFS-e or an invoice being issued (processing); optional for a queued invoice.",
             "maxLength": 255,
             "type": "string"
           },
@@ -11748,6 +11878,21 @@
         },
         "type": "object"
       },
+      "CorrectNfe": {
+        "properties": {
+          "correction": {
+            "description": "The correction to consider: 15 to 1000 characters (`CORRECTION_LENGTH`). It cannot change values, taxes, the parties or the dates.",
+            "example": "Corrigir o endereço de entrega para Rua das Flores, 20",
+            "maxLength": 1000,
+            "minLength": 15,
+            "type": "string"
+          }
+        },
+        "required": [
+          "correction"
+        ],
+        "type": "object"
+      },
       "CreateCompany": {
         "properties": {
           "address": {
@@ -11793,7 +11938,7 @@
             "type": "string"
           },
           "specialRegime": {
-            "description": "Special tax regime (regEspTrib, RTC v1.01): 0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Not\u00e1rio ou Registrador, 5 Profissional Aut\u00f4nomo, 6 Sociedade de Profissionais. Empty string clears it.",
+            "description": "Special tax regime (regEspTrib, RTC v1.01): 0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Notário ou Registrador, 5 Profissional Autônomo, 6 Sociedade de Profissionais. Empty string clears it.",
             "enum": [
               "0",
               "1",
@@ -11892,7 +12037,7 @@
                 "$ref": "#/components/schemas/InvoiceCustomer"
               }
             ],
-            "description": "Customer (tomador). Optional \u2014 omit or send an empty object for anonymous consumer invoices; the tomador is then omitted from the DPS."
+            "description": "Customer (tomador). Optional — omit or send an empty object for anonymous consumer invoices; the tomador is then omitted from the DPS."
           },
           "deduction": {
             "description": "Deduction from the ISS tax base declared by the issuer, in BRL (> 0 and < amount - discount, max 2 decimals). Sent in the DPS as vDedRed/vDR. The issuer is responsible for the declared value; Corvo does not check whether the deduction is allowed for the service or municipality.",
@@ -13643,6 +13788,46 @@
         ],
         "type": "object"
       },
+      "InutilizeNfe": {
+        "properties": {
+          "companyId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "end": {
+            "example": 12,
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "number"
+          },
+          "justification": {
+            "example": "Numeração pulada por falha do sistema emissor",
+            "maxLength": 255,
+            "minLength": 15,
+            "type": "string"
+          },
+          "series": {
+            "example": 1,
+            "maximum": 999,
+            "minimum": 0,
+            "type": "number"
+          },
+          "start": {
+            "example": 10,
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "companyId",
+          "series",
+          "start",
+          "end",
+          "justification"
+        ],
+        "type": "object"
+      },
       "Invoice": {
         "properties": {
           "accessKey": {
@@ -14046,7 +14231,7 @@
                 "$ref": "#/components/schemas/InvoiceCustomer"
               }
             ],
-            "description": "Customer (tomador). Optional \u2014 omit or send an empty object for anonymous consumer invoices; the tomador is then omitted from the DPS."
+            "description": "Customer (tomador). Optional — omit or send an empty object for anonymous consumer invoices; the tomador is then omitted from the DPS."
           },
           "deduction": {
             "description": "Deduction from the ISS tax base declared by the issuer, in BRL (> 0 and < amount - discount, max 2 decimals). Sent in the DPS as vDedRed/vDR. The issuer is responsible for the declared value; Corvo does not check whether the deduction is allowed for the service or municipality.",
@@ -14769,7 +14954,7 @@
             "type": "string"
           },
           "pdfUrl": {
-            "description": "Path to download the DANFCE with the notice \"EMITIDA EM CONTING\u00caNCIA\" (`GET /invoices/{id}/pdf`).",
+            "description": "Path to download the DANFCE with the notice \"EMITIDA EM CONTINGÊNCIA\" (`GET /invoices/{id}/pdf`).",
             "type": "string"
           },
           "qrCode": {
@@ -15044,7 +15229,7 @@
             "type": "string"
           },
           "emissionType": {
-            "description": "NF-e only: the `tpEmis` of the current key. `1` normal, `6` issued through the SVC-AN and `7` through the SVC-RS (the SEFAZ Virtual de Conting\u00eancia, used when the SEFAZ of the state is out). Absent on a NFC-e.",
+            "description": "NF-e only: the `tpEmis` of the current key. `1` normal, `6` issued through the SVC-AN and `7` through the SVC-RS (the SEFAZ Virtual de Contingência, used when the SEFAZ of the state is out). Absent on a NFC-e.",
             "type": "integer"
           },
           "environment": {
@@ -15309,7 +15494,7 @@
       "NfeAddress": {
         "properties": {
           "city": {
-            "example": "S\u00e3o Paulo",
+            "example": "São Paulo",
             "maxLength": 60,
             "minLength": 2,
             "type": "string"
@@ -16835,6 +17020,155 @@
         ],
         "type": "object"
       },
+      "ProductCalculation": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "approximateTaxes": {
+                  "nullable": true,
+                  "properties": {
+                    "federal": {
+                      "type": "string"
+                    },
+                    "municipal": {
+                      "type": "string"
+                    },
+                    "percent": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "enum": [
+                        "IBPT"
+                      ],
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "federal",
+                    "state",
+                    "municipal",
+                    "total",
+                    "percent",
+                    "source",
+                    "version"
+                  ],
+                  "type": "object"
+                },
+                "ibsCbs": {
+                  "additionalProperties": true,
+                  "description": "The IBS/CBS group of the item; null while the NF-e does not require it.",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "icmsSn": {
+                  "properties": {
+                    "csosn": {
+                      "example": "102",
+                      "type": "string"
+                    },
+                    "pCredSN": {
+                      "description": "Credit rate, CSOSN 101 only.",
+                      "type": "string"
+                    },
+                    "vCredICMSSN": {
+                      "description": "Credit amount, CSOSN 101 only.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "csosn"
+                  ],
+                  "type": "object"
+                },
+                "nItem": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "vProd": {
+                  "description": "Item amount, 2 decimal places.",
+                  "type": "string"
+                },
+                "vTotTrib": {
+                  "description": "Approximate taxes of the item (Lei 12.741/2012): the value you sent, or the IBPT total; null when unknown.",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "warnings": {
+                  "items": {
+                    "$ref": "#/components/schemas/CalculationWarning"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nItem",
+                "vProd",
+                "vTotTrib",
+                "icmsSn",
+                "approximateTaxes",
+                "ibsCbs",
+                "warnings"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "properties": {
+              "ibsCbs": {
+                "additionalProperties": true,
+                "nullable": true,
+                "type": "object"
+              },
+              "vCredICMSSN": {
+                "type": "string"
+              },
+              "vProd": {
+                "type": "string"
+              },
+              "vTotTrib": {
+                "nullable": true,
+                "type": "string"
+              },
+              "vTotTribPercent": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "vProd",
+              "vTotTrib",
+              "vTotTribPercent",
+              "vCredICMSSN",
+              "ibsCbs"
+            ],
+            "type": "object"
+          },
+          "warnings": {
+            "description": "Warnings that belong to no single item.",
+            "items": {
+              "$ref": "#/components/schemas/CalculationWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "totals",
+          "warnings"
+        ],
+        "type": "object"
+      },
       "PurchasePreview": {
         "properties": {
           "totalCents": {
@@ -17453,13 +17787,13 @@
       "ServiceFiscal": {
         "properties": {
           "classCode": {
-            "description": "Tax classification code \u2014 cClassTrib (6 digits, [0-9]{6}).",
+            "description": "Tax classification code — cClassTrib (6 digits, [0-9]{6}).",
             "example": "010601",
             "pattern": "^\\d{6}$",
             "type": "string"
           },
           "cst": {
-            "description": "Municipal tax code \u2014 cTribMun (3 digits, [0-9]{3}).",
+            "description": "Municipal tax code — cTribMun (3 digits, [0-9]{3}).",
             "example": "001",
             "pattern": "^\\d{3}$",
             "type": "string"
@@ -17471,7 +17805,7 @@
             "type": "string"
           },
           "operationIndicator": {
-            "description": "Operation indicator \u2014 cIndOp (6 digits, [0-9]{6}).",
+            "description": "Operation indicator — cIndOp (6 digits, [0-9]{6}).",
             "example": "000001",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -17813,7 +18147,7 @@
             "type": "string"
           },
           "specialRegime": {
-            "description": "Special tax regime (regEspTrib, RTC v1.01): 0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Not\u00e1rio ou Registrador, 5 Profissional Aut\u00f4nomo, 6 Sociedade de Profissionais. Empty string clears it.",
+            "description": "Special tax regime (regEspTrib, RTC v1.01): 0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Notário ou Registrador, 5 Profissional Autônomo, 6 Sociedade de Profissionais. Empty string clears it.",
             "enum": [
               "0",
               "1",
@@ -18172,7 +18506,7 @@
             "type": "string"
           },
           "specialTaxRegime": {
-            "description": "Special tax regime (regEspTrib, RTC v1.01): 0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Not\u00e1rio ou Registrador, 5 Profissional Aut\u00f4nomo, 6 Sociedade de Profissionais. Null means none.",
+            "description": "Special tax regime (regEspTrib, RTC v1.01): 0 Nenhum, 1 Ato Cooperado, 2 Estimativa, 3 Microempresa Municipal, 4 Notário ou Registrador, 5 Profissional Autônomo, 6 Sociedade de Profissionais. Null means none.",
             "enum": [
               "0",
               "1",
