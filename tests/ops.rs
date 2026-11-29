@@ -1520,5 +1520,5 @@ async fn user_agent_carries_the_sdk_version() {
     corvo.fiscal_portal().status().await.unwrap();
     let ua = header(&sent(&server).await.0, "user-agent").unwrap();
     assert_eq!(ua, format!("corvo-nfse-rust/{}", VERSION));
-    assert_eq!(VERSION, "0.3.0");
+    assert_eq!(VERSION, "0.4.0");
 }
