@@ -1,6 +1,6 @@
 # corvo-nfse
 
-**The Rust SDK for the [Corvo](https://corvo.tech) NFS-e API.** Register companies, calculate taxes, issue Brazilian service invoices (NFS-e), follow them by webhook and download the PDF and XML, from Rust 1.75+.
+**The Rust SDK for the [Corvo](https://corvo.tech) NFS-e API.** Register companies, calculate taxes, issue Brazilian service invoices (NFS-e) and goods invoices (NF-e and NFC-e), follow them by webhook and download the PDF and XML, from Rust 1.75+.
 
 - **Async** on `tokio` + `reqwest` with `rustls` (no OpenSSL).
 - **`Result`-based errors.** API, network and timeout failures are `Err(CorvoError::…)` values carrying the server's stable `code`, the HTTP `status`, the `request_id` and the field-level `details`. Nothing panics.
@@ -8,13 +8,13 @@
 - **Safe retries.** Issuing an invoice and sending an email accept an idempotency key.
 - **Webhook signature check** in constant time.
 
-Full API reference: <https://corvo.tech/en/docs>. Machine-readable contract (OpenAPI 0.3.0): <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json`.
+Full API reference: <https://corvo.tech/en/docs>. Machine-readable contract (OpenAPI 0.4.0): <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json`.
 
 ## Install
 
 ```toml
 [dependencies]
-corvo-nfse = "0.3"
+corvo-nfse = "0.4"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -204,6 +204,57 @@ corvo.imports().emit(&started.id, &ImportEmitParams::default()).await?;
 
 Also in the SDK: substitute an authorized invoice (`invoices().substitute`), resolve `manual_review` (`invoices().review`), the DPS numbering (`dps_sequence()`), fiscal profiles, service tax profiles and payment platform integrations (`integrations()`, `integration_connections()`, `integration_operations()`).
 
+### NF-e and NFC-e
+
+NF-e (goods, model 55) and NFC-e (sale to the final consumer, model 65) go through the same `invoices()` resource. They run in test mode for now: with a live key the API answers `NFE_PRODUCTION_DISABLED`. Corvo does not calculate taxes: you inform the CFOP, the NCM and the CSOSN of each item. Fill the company first with `companies().update_nfe_settings`, and always send an idempotency key when issuing.
+
+```rust
+use corvo_nfse::*;
+
+let item = NfeItem::new("CAM-01", "Camiseta", "61091000", "5102", "UN", 2.0, 50.0);
+
+// 1. Preview the approximate taxes and the Simples credit (nothing is stored or charged).
+let calc = corvo.invoices()
+    .calculate_product(&ProductCalculateParams::new(
+        "company_id",
+        NfeDocumentType::Nfe,
+        vec![NfeCalculateItem { ncm: "61091000".into(), cfop: "5102".into(), quantity: 2.0, unit_price: 50.0, ..Default::default() }],
+    ))
+    .await?;
+println!("{} warnings", calc.warnings.len());
+
+// 2. Dry-run: every validator and the official XSD, without calling the SEFAZ.
+let recipient = NfeRecipient {
+    tax_id: "52998224725".into(),
+    name: "Maria".into(),
+    ind_ie_dest: 9, // 1 contributor, 2 exempt, 9 non-contributor
+    address: NfeAddress { street: "Rua das Flores".into(), number: "20".into(), district: "Centro".into(),
+        zip: "01310100".into(), city_code: "3550308".into(), city: "Sao Paulo".into(), state: "SP".into(), complement: None },
+    ..Default::default()
+};
+let mut params = NfeCreateParams::new("company_id", recipient, vec![item.clone()], vec![NfePayment::new("17", 100.0)]);
+params.external_id = Some("pedido-9".into());
+corvo.invoices().validate_nfe(&params, false).await?; // a problem is a 422 with every issue in `details`
+
+// 3. Issue (answers `queued`; the result comes by webhook `nfe.document.*` or by polling).
+let accepted = corvo.invoices().create_nfe(&params, Some("pedido-9-v1")).await?
+    .into_accepted().expect("queued");
+
+// 4. Read it: `get_any` tells NFS-e, NF-e and NFC-e apart by `type`.
+if let Some(nfe) = corvo.invoices().get_any(&accepted.id).await?.into_nfe() {
+    println!("{:?} key {:?} total {}", nfe.status, nfe.access_key, nfe.totals.v_nf);
+}
+
+// 5. Cancel (authorized only; 15 to 255 characters) or send a correction letter (CC-e, NF-e only).
+corvo.invoices().cancel_nfe(&accepted.id, "Pedido cancelado pelo cliente antes da entrega").await?;
+corvo.invoices().correct(&accepted.id, "Corrigir o endereco de entrega para Rua das Flores, 20").await?;
+
+// 6. Find a note by your own reference (exact; 404 when none, 409 EXTERNAL_ID_AMBIGUOUS when many).
+let note = corvo.invoices().get_by_external_id("pedido-9").await?;
+```
+
+An NFC-e is the same without the recipient (optional) and with `NfceCreateParams`, `create_nfce`, `validate_nfce`; `contingency: Some(NfceContingency::Offline)` answers at once with the signed note (`NfeCreated::Offline`). An NFC-e can be cancelled for a short time after the authorization (30 minutes in SP) and has no correction letter. Also available: `list_nfe` / `list_all`, `resubmit_nfe` (fix a `rejected` note), `discard` and `sync` (`reconciliation_required` or `manual_review`), `inutilize` + `list_inutilizations` + `number_gaps` for skipped numbers, `nfe_timeline`, `pdf_with_layout` (DANFCE `80mm` or `a4`), saved products (`service_favorites().list_products` / `create_product`) and `NFE_WEBHOOK_EVENTS`.
+
 ### Cancel an invoice
 
 `cancel` takes a reason (`IssueError`, `ServiceNotProvided` or `Other`) and an optional description. To cancel an `authorized` invoice, or one still `processing`, the API requires a description of 15 to 255 characters; for a `queued` invoice it is optional.
@@ -275,20 +326,20 @@ if verify_signature(&raw_body, signature_header, "whsec_…") {
 
 ## Resources
 
-All 94 operations of the contract are covered (`tests/contract_coverage.rs` checks them against `spec/openapi.json`).
+All 111 operations of the contract are covered (`tests/contract_coverage.rs` checks them against `spec/openapi.json`).
 
 | Namespace | Operations |
 |---|---|
-| `corvo.companies()` | `create`, `list`, `iterate`, `get`, `update`, `remove` |
+| `corvo.companies()` | `create`, `list`, `iterate`, `get`, `update`, `remove`, `nfe_settings`, `update_nfe_settings` |
 | `corvo.certificates()` | `upload`, `list`, `remove` |
-| `corvo.invoices()` | `create`, `create_batch`, `calculate`, `list`, `iterate`, `get`, `events`, `pdf`, `xml`, `download_url`, `send_email`, `cancel`, `substitute`, `overview`, `review` |
-| `corvo.schedules()` | `list`, `iterate`, `get`, `update`, `pause`, `resume`, `cancel`, `list_runs` |
+| `corvo.invoices()` | `create`, `create_batch`, `calculate`, `list`, `iterate`, `get`, `events`, `pdf`, `xml`, `download_url`, `send_email`, `cancel`, `substitute`, `overview`, `review`, `get_any`, `get_by_external_id`, `create_nfe`, `create_nfce`, `validate_nfe`, `validate_nfce`, `calculate_product`, `resubmit_nfe`, `resubmit_nfce`, `list_nfe`, `iterate_nfe`, `list_all`, `iterate_all`, `nfe_timeline`, `cancel_nfe`, `correct`, `discard`, `sync`, `inutilize`, `list_inutilizations`, `iterate_inutilizations`, `number_gaps`, `send_email_with`, `pdf_with_layout` |
+| `corvo.schedules()` | `list`, `iterate`, `get`, `update`, `pause`, `resume`, `cancel`, `list_runs`, `list_runs_of_type` |
 | `corvo.imports()` | `start`, `list`, `get`, `emit`, `rows`, `iterate_rows`, `update_row`, `discard`, `download_template`, `download_errors` |
 | `corvo.customers()` / `corvo.cnpj()` | `search`, `iterate`, `get`, `update`, `remove` / `lookup` |
-| `corvo.service_favorites()` | `list`, `create`, `remove` |
+| `corvo.service_favorites()` | `list`, `create`, `remove`, `list_products`, `create_product` |
 | `corvo.accountant_package()` / `corvo.invoice_package()` | `get`, `update`, `send`, `list_sends` / `summary`, `download` |
-| `corvo.fiscal_profiles()` / `corvo.service_tax_profiles()` / `corvo.dps_sequence()` | `list`, `upsert`, `approve` / `list`, `create`, `update`, `remove`, `approve` / `get`, `set` |
-| `corvo.integrations()` / `.integration_connections()` / `.integration_operations()` | `list_providers` / `list`, `create`, `get`, `validate`, `update_credentials`, `activate`, `pause`, `disconnect`, `list_rules`, `replace_rules`, `list_events`, `list_operations` / `complete_customer`, `retry` |
+| `corvo.fiscal_profiles()` / `corvo.service_tax_profiles()` / `corvo.dps_sequence()` | `list`, `upsert`, `approve` / `list`, `create`, `update`, `remove`, `approve` / `get`, `set`, `check`, `confirm` |
+| `corvo.integrations()` / `.integration_connections()` / `.integration_operations()` | `list_providers` / `list`, `create`, `get`, `validate`, `update_credentials`, `activate`, `pause`, `disconnect`, `list_rules`, `replace_rules`, `list_events`, `list_operations` / `list_pending`, `get`, `ignore`, `resolve`, `complete_customer`, `retry` |
 | `corvo.webhooks()` | `list`, `create`, `remove`, `test`, `.deliveries().{list, iterate, stats, retry}` |
 | `corvo.credits()` | `balance`, `plans`, `history`, `iterate_history`, `preview_purchase` |
 | `corvo.billing()` | `plan`, `usage` |

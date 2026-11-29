@@ -140,4 +140,7 @@ pub struct QuotaStatus {
     pub period_start: Option<String>,
     /// Current billing period end (RFC 3339).
     pub period_end: Option<String>,
+    /// Loose notes (avulso) bought separately.
+    #[serde(default)]
+    pub avulso_balance: i64,
 }

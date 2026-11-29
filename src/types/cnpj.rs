@@ -46,4 +46,24 @@ pub struct CnpjProfile {
     /// Trade name (nome fantasia); empty when there is none.
     #[serde(default)]
     pub trade_name: String,
+    /// Main activity (CNAE, 7 digits).
+    #[serde(default)]
+    pub cnae: Option<CnaeActivity>,
+    /// Secondary activities.
+    #[serde(default)]
+    pub secondary_cnaes: Vec<CnaeActivity>,
+    /// Default service code (cTribNac) that fits the main activity. Only a
+    /// suggestion: confirm it before using it. `None` when no code is a sure
+    /// match.
+    #[serde(default)]
+    pub suggested_service_code: Option<CnaeActivity>,
+}
+
+/// An activity (CNAE) or a service code: a code and its description.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CnaeActivity {
+    /// The code.
+    pub code: String,
+    /// What it is.
+    pub description: String,
 }

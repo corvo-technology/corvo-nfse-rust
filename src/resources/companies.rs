@@ -4,6 +4,7 @@ use crate::error::CorvoError;
 use crate::transport::{push_query, Paginator, RequestSpec, Unwrap};
 use crate::types::common::Paginated;
 use crate::types::company::{Company, CompanyCreateParams, CompanyUpdateParams};
+use crate::types::nfe::{NfeSettings, NfeSettingsUpdateParams};
 
 /// Filters for listing companies.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -68,6 +69,40 @@ impl<'c> Companies<'c> {
         params: &CompanyUpdateParams,
     ) -> Result<Company, CorvoError> {
         let spec = RequestSpec::patch(&format!("/companies/{}", encode(id))).json(params)?;
+        self.transport.request_json(&spec).await
+    }
+
+    /// The NF-e settings of a company (`GET /companies/:id/nfe-settings`):
+    /// state registration, CRT, series and Simples defaults, `missing` (what the
+    /// company still lacks to issue) and `readiness`.
+    ///
+    /// With `check_sefaz` it asks the SEFAZ "Consulta Cadastro" now (with the
+    /// company certificate) which state registrations the CNPJ has; otherwise
+    /// `readiness` is the last conclusive answer kept.
+    pub async fn nfe_settings(
+        &self,
+        id: &str,
+        check_sefaz: bool,
+    ) -> Result<NfeSettings, CorvoError> {
+        let mut query = Vec::new();
+        if check_sefaz {
+            query.push(("check".to_owned(), "sefaz".to_owned()));
+        }
+        let spec =
+            RequestSpec::get(&format!("/companies/{}/nfe-settings", encode(id))).query(query);
+        self.transport.request_json(&spec).await
+    }
+
+    /// Set the NF-e settings of a company (`PUT /companies/:id/nfe-settings`).
+    /// Fields left out take their defaults. A refusal of the SEFAZ cadastro for
+    /// the saved IE comes as `registration_warning`, never as an error.
+    pub async fn update_nfe_settings(
+        &self,
+        id: &str,
+        params: &NfeSettingsUpdateParams,
+    ) -> Result<NfeSettings, CorvoError> {
+        let spec =
+            RequestSpec::put(&format!("/companies/{}/nfe-settings", encode(id))).json(params)?;
         self.transport.request_json(&spec).await
     }
 

@@ -703,6 +703,10 @@ pub struct InvoiceListParams {
     /// Only invoices of this customer (CPF or CNPJ, digits).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub customer_tax_id: Option<String>,
+    /// Only invoices that came from here (web app, API, integration,
+    /// schedule or import).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<crate::types::nfe::InvoiceOrigin>,
     /// Page size (1–1000, default 50).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u16>,
@@ -969,24 +973,67 @@ pub struct OverviewDay {
     pub count: i64,
 }
 
-/// Invoice overview of the tenant and environment.
+/// Overview of the notes of the tenant and environment: NFS-e, NF-e and NFC-e
+/// are counted together.
+///
+/// `recent_invoices` keeps the NFS-e among the 5 newest notes (as before);
+/// `recent_notes` has all of them, NF-e and NFC-e as short lines.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "InvoiceOverviewWire")]
 pub struct InvoiceOverview {
     /// Totals by outcome.
     pub counts: OverviewCounts,
-    /// Invoices per day.
+    /// Notes per day.
     pub daily_activity: Vec<OverviewDay>,
     /// Start of the window.
     pub from: String,
     /// `7d` or `30d`.
     pub period: String,
-    /// The latest invoices.
+    /// The NFS-e among the latest notes.
     pub recent_invoices: Vec<Invoice>,
+    /// The latest notes of every type.
+    #[serde(skip_serializing)]
+    pub recent_notes: Vec<crate::types::nfe::OverviewNote>,
     /// Time zone of the days.
     pub timezone: String,
     /// End of the window.
     pub to: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InvoiceOverviewWire {
+    counts: OverviewCounts,
+    daily_activity: Vec<OverviewDay>,
+    from: String,
+    period: String,
+    recent_invoices: Vec<crate::types::nfe::OverviewNote>,
+    timezone: String,
+    to: String,
+}
+
+impl From<InvoiceOverviewWire> for InvoiceOverview {
+    fn from(wire: InvoiceOverviewWire) -> Self {
+        use crate::types::nfe::OverviewNote;
+        let recent_invoices = wire
+            .recent_invoices
+            .iter()
+            .filter_map(|note| match note {
+                OverviewNote::Nfse(invoice) => Some((**invoice).clone()),
+                OverviewNote::Nfe(_) => None,
+            })
+            .collect();
+        Self {
+            counts: wire.counts,
+            daily_activity: wire.daily_activity,
+            from: wire.from,
+            period: wire.period,
+            recent_invoices,
+            recent_notes: wire.recent_invoices,
+            timezone: wire.timezone,
+            to: wire.to,
+        }
+    }
 }
 
 /// What to do with invoices in `manual_review`.
@@ -1103,6 +1150,53 @@ pub struct PortalStatus {
     /// Since when the portal is unavailable.
     #[serde(default)]
     pub since: Option<String>,
+    /// The NF-e authorities (SEFAZ) already used by emissions.
+    #[serde(default)]
+    pub authorities: Vec<AuthorityStatus>,
+    /// What the connection tests see.
+    #[serde(default)]
+    pub connection: Option<PortalConnection>,
+}
+
+/// State of an NF-e authority and environment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorityStatus {
+    /// `nfe-<authority>-<tpAmb>`, `tpAmb` 1 production or 2 homologation.
+    pub authority: String,
+    /// Whether it answers.
+    pub available: bool,
+    /// Since when it is unavailable.
+    pub since: Option<String>,
+    /// When to try again.
+    pub retry_at: Option<String>,
+}
+
+/// What the last connection probe saw of one SEFAZ authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorityProbe {
+    /// An enabled authority and environment.
+    pub authority: String,
+    /// Whether the last TCP probe reached its host.
+    pub reachable: bool,
+    /// When it was probed (RFC 3339).
+    pub checked_at: String,
+}
+
+/// What the connection tests see of the portal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortalConnection {
+    /// `ok`, `portal_down`, `gov_unreachable_from_us`, `no_internet` or
+    /// `emission_failures`.
+    pub state: String,
+    /// Since when.
+    pub since: Option<String>,
+    /// `true` when the trouble is on the Corvo side, not the portal.
+    pub our_side: bool,
+    /// What the last probe saw for each enabled SEFAZ authority.
+    pub authorities: Vec<AuthorityProbe>,
 }
 
 /// Count and total of a month package.

@@ -5,8 +5,9 @@ use serde_json::Value;
 
 use crate::types::common::Environment;
 
-/// Every event a webhook can subscribe to. `webhook.test` is only sent by
-/// `webhooks().test()` and cannot be subscribed.
+/// The NFS-e events a webhook can subscribe to; the NF-e and NFC-e ones are in
+/// [`NFE_WEBHOOK_EVENTS`]. `webhook.test` is only sent by `webhooks().test()`
+/// and cannot be subscribed.
 pub const WEBHOOK_EVENTS: [&str; 12] = [
     "nfse.invoice.authorized",
     "nfse.invoice.rejected",
@@ -20,6 +21,41 @@ pub const WEBHOOK_EVENTS: [&str; 12] = [
     "nfse.invoice.cancelled",
     "nfse.invoice.cancellation_rejected",
     "nfse.invoice.taker_rejected",
+];
+
+/// The events of the NF-e and NFC-e a webhook can subscribe to (`nfe.*` and
+/// `nfce.*`), next to the NFS-e ones of [`WEBHOOK_EVENTS`].
+pub const NFE_WEBHOOK_EVENTS: &[&str] = &[
+    "nfe.document.authorized",
+    "nfe.document.rejected",
+    "nfe.document.denied",
+    "nfe.document.failed",
+    "nfe.document.reconciliation_required",
+    "nfe.document.manual_review",
+    "nfe.document.documents_ready",
+    "nfe.document.email_sent",
+    "nfe.document.email_failed",
+    "nfe.document.cancelled",
+    "nfe.document.cancellation_rejected",
+    "nfe.document.corrected",
+    "nfe.inutilization.completed",
+    "nfe.inutilization.rejected",
+    "nfce.document.authorized",
+    "nfce.document.rejected",
+    "nfce.document.denied",
+    "nfce.document.failed",
+    "nfce.document.reconciliation_required",
+    "nfce.document.manual_review",
+    "nfce.document.documents_ready",
+    "nfce.document.email_sent",
+    "nfce.document.email_failed",
+    "nfce.document.cancelled",
+    "nfce.document.cancellation_rejected",
+    "nfce.inutilization.completed",
+    "nfce.inutilization.rejected",
+    "nfce.contingency.deadline_near",
+    "nfe.contingency.entered",
+    "nfe.contingency.exited",
 ];
 
 /// A registered webhook endpoint.
@@ -76,7 +112,7 @@ pub struct WebhookWithSecret {
 pub struct WebhookCreateParams {
     /// Target URL that will receive the events.
     pub url: String,
-    /// Event types to subscribe to; see [`WEBHOOK_EVENTS`].
+    /// Event types to subscribe to; see [`WEBHOOK_EVENTS`] and [`NFE_WEBHOOK_EVENTS`].
     pub events: Vec<String>,
 }
 
@@ -90,6 +126,13 @@ pub struct WebhookDelivery {
     pub tenant_id: String,
     /// Webhook configuration id.
     pub webhook_config_id: String,
+    /// The NFS-e the event is about (`nfse.*` events).
+    #[serde(default)]
+    pub invoice_id: Option<String>,
+    /// The NF-e the event is about (`nfe.*` events); `invoice_id` is absent for
+    /// them.
+    #[serde(default)]
+    pub document_id: Option<String>,
     /// Event type delivered.
     pub event_type: String,
     /// Environment (`test` or `live`).
@@ -145,12 +188,26 @@ pub struct WebhookDeliveryStats {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebhookDeliveryListParams {
-    /// Only deliveries from the last N hours (at least 0.01).
+    /// Only deliveries from the last N hours (at least 0.01, at most 720 = 30
+    /// days).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hours: Option<f64>,
     /// Only deliveries in this environment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub environment: Option<Environment>,
+    /// Only deliveries about this NFS-e.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub invoice_id: Option<String>,
+    /// Only deliveries about this NF-e.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document_id: Option<String>,
+    /// Only this event, for example `nfse.invoice.authorized`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_type: Option<String>,
+    /// Only deliveries in this status: `pending`, `sent`, `delayed`, `failed`
+    /// or `manual_retry`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
     /// Page size (1–1000, default 50).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u16>,

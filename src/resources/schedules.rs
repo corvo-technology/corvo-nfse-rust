@@ -4,7 +4,9 @@ use crate::error::CorvoError;
 use crate::resources::companies::encode;
 use crate::transport::{push_query, Paginator, RequestSpec, Unwrap};
 use crate::types::common::Paginated;
-use crate::types::schedule::{Schedule, ScheduleListParams, ScheduleRun, ScheduleUpdateParams};
+use crate::types::schedule::{
+    Schedule, ScheduleDocumentType, ScheduleListParams, ScheduleRun, ScheduleUpdateParams,
+};
 
 /// Schedules resource, obtained via [`Corvo::schedules()`](crate::Corvo::schedules).
 ///
@@ -91,6 +93,26 @@ impl<'c> Schedules<'c> {
             )
             .await
     }
+
+    /// Like [`list_runs`](Self::list_runs), keeping only the runs of one kind of
+    /// note (`GET /schedules/:id/runs?type=nfse|nfe`).
+    pub async fn list_runs_of_type(
+        &self,
+        id: &str,
+        document_type: ScheduleDocumentType,
+        limit: Option<u16>,
+        cursor: Option<&str>,
+    ) -> Result<Paginated<ScheduleRun>, CorvoError> {
+        let mut query = page_query(limit, cursor);
+        query.push(("type".to_owned(), document_type.as_str().to_owned()));
+        self.transport
+            .list_page(
+                &format!("/schedules/{}/runs", encode(id)),
+                &query,
+                Unwrap::None,
+            )
+            .await
+    }
 }
 
 fn page_query(limit: Option<u16>, cursor: Option<&str>) -> Vec<(String, String)> {
@@ -108,6 +130,11 @@ fn list_query(params: &ScheduleListParams) -> Vec<(String, String)> {
         params.status.map(|s| s.as_str().to_owned()),
     );
     push_query(&mut query, "companyId", params.company_id.clone());
+    push_query(
+        &mut query,
+        "type",
+        params.document_type.map(|t| t.as_str().to_owned()),
+    );
     push_query(&mut query, "limit", params.limit.map(|l| l.to_string()));
     push_query(&mut query, "cursor", params.cursor.clone());
     query

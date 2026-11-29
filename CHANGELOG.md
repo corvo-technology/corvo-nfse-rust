@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0
+
+Aligns the SDK with API contract 0.4.0 (111 operations): NF-e (model 55), NFC-e (model 65) and the rest. No public method was removed or changed.
+
+### Added
+
+- NF-e and NFC-e on `invoices()`: `create_nfe`, `create_nfce` (`NfeCreated`: queued, off-line NFC-e or schedule), `validate_nfe`, `validate_nfce`, `calculate_product` (preview of approximate taxes, Simples credit and warnings), `resubmit_nfe`, `resubmit_nfce`, `get_any` (`AnyInvoice`: NFS-e, NF-e or NFC-e by `type`), `get_by_external_id` (exact, 404, 409 `EXTERNAL_ID_AMBIGUOUS`), `list_nfe` / `iterate_nfe`, `list_all` / `iterate_all` (`type=all`), `nfe_timeline`, `cancel_nfe`, `correct` (correction letter, CC-e), `discard`, `sync`, `inutilize`, `list_inutilizations` / `iterate_inutilizations`, `number_gaps`, `send_email_with` (`regenerate_link`), `pdf_with_layout` (DANFCE `80mm` / `a4`).
+- Types: `Nfe`, `NfeItem`, `NfeItemTax` (CSOSN, `pCredSN`, ...), `NfeRecipient`, `NfceRecipient`, `NfeAddress`, `NfePayment` (`tPag`, `amount`, `card`), `NfeTotals`, `NfeEvent`, `NfeStatus`, `NfeInutilization`, `NfeNumberGap`, `NfeValidation`, `ProductCalculation` and `NfeWarning` (`{code, message}`), `InvoiceSummary`, `InvoiceKind`.
+- `companies().nfe_settings(id, check_sefaz)` and `update_nfe_settings` (state registration, CRT, series, Simples defaults, readiness).
+- `ErrorDetail` also carries `id`, `kind`, `status` and `created_at`, and `CorvoError::details()` returns the list: on the 409 `EXTERNAL_ID_AMBIGUOUS` of `get_by_external_id` it holds the matching notes.
+- `service_favorites().list_products` / `create_product` (saved products for the NF-e and NFC-e items).
+- Saved customers have `address`, `ind_ie_dest` and `state_registration` (also on `CustomerUpdateParams`). `CnpjProfile` has `cnae`, `secondary_cnaes` and `suggested_service_code`.
+- `dps_sequence().check` (asks the government which next DPS numbers are used) and `confirm`.
+- `integration_operations()`: `list_pending`, `get`, `ignore`, `resolve`.
+- `schedules()`: `type` (`nfse` or `nfe`) on `Schedule`, a `document_type` filter on `list` and `list_runs_of_type`.
+- Webhooks: `NFE_WEBHOOK_EVENTS` (the `nfe.*` and `nfce.*` events); deliveries have `document_id` and `invoice_id`, and can be filtered by `invoice_id`, `document_id`, `event_type` and `status` (`hours` up to 720).
+- `InvoiceListParams.origin` filter; `InvoiceOverview.recent_notes` (NFS-e, NF-e and NFC-e together; `recent_invoices` keeps only the NFS-e); `PortalStatus.authorities` and `connection`; `QuotaStatus.avulso_balance`; new fields on integration providers and operations.
+
+### Changed
+
+- Fixed: path segments were percent-encoded twice (`%2F` was sent as `%252F`), which broke ids with special characters such as an `externalId`.
+- The vendored `spec/openapi.json` and the contract-coverage test are now at 0.4.0 / 111 operations.
+
+### Notes
+
+- New public fields on parameter structs (`InvoiceListParams.origin`, `ScheduleListParams.document_type`, `CustomerUpdateParams.address`, `.ind_ie_dest`, `.state_registration`, `WebhookDeliveryListParams`) mean that a struct literal without `..Default::default()` no longer compiles; method calls are unchanged.
+- `invoices().get` and `list` stay NFS-e only; use `get_any` or `list_nfe` for NF-e and NFC-e.
+- The structured `details` of a `409 EXTERNAL_ID_AMBIGUOUS` (`matches`) and the NF-e error `type` are not exposed on `CorvoError::Api` yet; the `code` is.
+
 ## 0.3.0
 
 Aligns the SDK with API contract 0.3.0 (94 operations).

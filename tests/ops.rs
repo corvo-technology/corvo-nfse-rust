@@ -247,6 +247,7 @@ async fn customers_get_update_remove() {
             &CustomerUpdateParams {
                 name: Some("Maria S".into()),
                 email: Some(None),
+                ..Default::default()
             },
         )
         .await
@@ -758,6 +759,7 @@ async fn schedules_list_filters_and_paginates() {
             company_id: Some(UUID2.into()),
             limit: Some(10),
             cursor: None,
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -1518,5 +1520,5 @@ async fn user_agent_carries_the_sdk_version() {
     corvo.fiscal_portal().status().await.unwrap();
     let ua = header(&sent(&server).await.0, "user-agent").unwrap();
     assert_eq!(ua, format!("corvo-nfse-rust/{}", VERSION));
-    assert_eq!(VERSION, "0.3.0");
+    assert_eq!(VERSION, "0.4.0");
 }

@@ -45,8 +45,8 @@ impl<'c> Customers<'c> {
         self.transport.request_json(&spec).await
     }
 
-    /// Correct the name or the e-mail of a saved customer
-    /// (`PATCH /customers/:tax_id`).
+    /// Correct the name, e-mail, NF-e address, `indIeDest` or state registration of
+    /// a saved customer (`PATCH /customers/:tax_id`).
     pub async fn update(
         &self,
         tax_id: &str,
