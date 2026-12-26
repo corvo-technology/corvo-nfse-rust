@@ -18,7 +18,8 @@ impl<'c> Customers<'c> {
         Self { transport }
     }
 
-    /// List saved customers, most recently used first (`GET /customers`).
+    /// List saved customers, most recently used first (`GET /customers`). The
+    /// search also matches part of the e-mail.
     pub async fn search(
         &self,
         params: &CustomerSearchParams,

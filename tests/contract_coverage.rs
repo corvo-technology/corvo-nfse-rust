@@ -631,6 +631,31 @@ const IMPLEMENTED: &[(&str, &str, &str, &str)] = &[
         "/companies/{companyId}/nfe-marketplaces/{marketplaceId}",
         "nfe_marketplaces.remove",
     ),
+    (
+        "workspaces_create",
+        "POST",
+        "/workspaces",
+        "workspaces.create",
+    ),
+    ("workspaces_list", "GET", "/workspaces", "workspaces.list"),
+    (
+        "workspaces_get",
+        "GET",
+        "/workspaces/{id}",
+        "workspaces.get",
+    ),
+    (
+        "workspaces_update",
+        "PATCH",
+        "/workspaces/{id}",
+        "workspaces.update",
+    ),
+    (
+        "workspaces_usage",
+        "GET",
+        "/workspaces/usage",
+        "workspaces.usage",
+    ),
 ];
 
 fn spec() -> Value {
@@ -653,9 +678,9 @@ fn spec_operations() -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn spec_is_contract_0_6_0_with_123_operations() {
-    assert_eq!(spec()["info"]["version"], "0.6.0");
-    assert_eq!(spec_operations().len(), 123);
+fn spec_is_contract_0_7_0_with_128_operations() {
+    assert_eq!(spec()["info"]["version"], "0.7.0");
+    assert_eq!(spec_operations().len(), 128);
 }
 
 #[test]

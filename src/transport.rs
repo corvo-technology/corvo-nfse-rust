@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use futures_util::{Stream, StreamExt};
-use reqwest::header::{HeaderMap, ACCEPT, RETRY_AFTER, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, RETRY_AFTER, USER_AGENT};
 use reqwest::multipart::Form;
 use reqwest::{Client, Response, StatusCode, Url};
 use serde::de::DeserializeOwned;
@@ -179,16 +179,45 @@ struct RawPage {
     pagination: Pagination,
 }
 
+/// Header naming the workspace a request acts in.
+const WORKSPACE_HEADER: &str = "Corvo-Workspace";
+
+/// Whether the contract lists [`WORKSPACE_HEADER`] for the route: every one but
+/// `/workspaces*` (the API answers 400 there) and the public `/plans*` and
+/// `/health*`.
+fn accepts_workspace(path: &str) -> bool {
+    let first = path.split('/').find(|s| !s.is_empty()).unwrap_or_default();
+    !matches!(first, "workspaces" | "plans" | "health")
+}
+
+/// The header value of a workspace id. A blank id is refused: sending the
+/// request without it would act in the workspace of the key.
+pub(crate) fn workspace_header(id: &str) -> Result<HeaderValue, CorvoError> {
+    Some(id)
+        .filter(|id| !id.trim().is_empty())
+        .and_then(|id| HeaderValue::from_str(id).ok())
+        .ok_or_else(|| CorvoError::Config(format!("invalid workspace id {id:?}")))
+}
+
 /// The shared HTTP client configuration.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Transport {
     client: Client,
     api_key: String,
     base_url: Url,
     prefix: String,
+    workspace_id: Option<String>,
 }
 
 impl Transport {
+    /// A copy bound to `workspace_id`, sharing the connection pool and the key.
+    pub(crate) fn with_workspace(&self, workspace_id: Option<String>) -> Self {
+        Self {
+            workspace_id,
+            ..self.clone()
+        }
+    }
+
     pub(crate) fn new(
         api_key: String,
         base_url: &str,
@@ -225,6 +254,7 @@ impl Transport {
             api_key,
             base_url: url,
             prefix: prefix.unwrap_or("v1").trim_matches('/').to_owned(),
+            workspace_id: None,
         })
     }
 
@@ -267,6 +297,11 @@ impl Transport {
                 USER_AGENT,
                 concat!("corvo-nfse-rust/", env!("CARGO_PKG_VERSION")),
             );
+        if let Some(id) = &self.workspace_id {
+            if accepts_workspace(&spec.path) {
+                request = request.header(WORKSPACE_HEADER, workspace_header(id)?);
+            }
+        }
         if let Some(key) = &spec.idempotency_key {
             request = request.header("Idempotency-Key", key);
         }
@@ -585,5 +620,36 @@ impl<'a, T: DeserializeOwned + 'a> Paginator<'a, T> {
                 state.buffer = page.data.into();
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::accepts_workspace;
+
+    /// The header rule against every operation of the vendored contract.
+    #[test]
+    fn workspace_header_follows_the_contract_on_all_128_operations() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/spec/openapi.json");
+        // `spec/` is not part of the published crate.
+        let Ok(raw) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let spec: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        let mut operations = 0;
+        for (path, item) in spec["paths"].as_object().unwrap() {
+            for (method, op) in item.as_object().unwrap() {
+                if op.get("operationId").is_none() {
+                    continue;
+                }
+                operations += 1;
+                let listed = op["parameters"].as_array().is_some_and(|all| {
+                    all.iter()
+                        .any(|p| p["$ref"] == "#/components/parameters/CorvoWorkspace")
+                });
+                assert_eq!(accepts_workspace(path), listed, "{method} {path}");
+            }
+        }
+        assert_eq!(operations, 128);
     }
 }

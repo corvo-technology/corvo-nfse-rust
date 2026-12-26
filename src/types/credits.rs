@@ -87,7 +87,8 @@ pub struct CreditTransaction {
     /// Description, if any.
     #[serde(default)]
     pub description: Option<String>,
-    /// What produced this transaction: `subscription`, `avulso` or `bonus`.
+    /// What produced this transaction: `subscription`, `avulso`, `bonus` or
+    /// `shared`.
     #[serde(default)]
     pub source: Option<String>,
     /// Amount in BRL centavos, if applicable.

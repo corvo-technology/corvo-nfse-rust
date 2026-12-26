@@ -21,6 +21,7 @@ pub mod schedules;
 pub mod service_favorites;
 pub mod settings;
 pub mod webhooks;
+pub mod workspaces;
 
 pub use accountant_package::AccountantPackage;
 pub use billing::Billing;
@@ -43,3 +44,4 @@ pub use schedules::Schedules;
 pub use service_favorites::ServiceFavorites;
 pub use settings::Settings;
 pub use webhooks::{Deliveries, WebhookListParams, Webhooks};
+pub use workspaces::Workspaces;

@@ -116,6 +116,28 @@ pub struct WebhookCreateParams {
     pub events: Vec<String>,
 }
 
+/// The body your endpoint receives. Parse it from the raw bytes, after
+/// [`verify_signature`](crate::verify_signature).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebhookEvent {
+    /// Event id: deduplicate by it.
+    pub id: String,
+    /// Event type, or `webhook.test`.
+    #[serde(rename = "type")]
+    pub event_type: String,
+    /// `test` or `live`.
+    pub environment: Environment,
+    /// When the event happened (RFC 3339).
+    pub created_at: String,
+    /// Data of the event, by type.
+    pub data: Value,
+    /// Workspace where the event happened. Absent only on events stored before
+    /// contract 0.7.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
+}
+
 /// A delivery attempt (or record) of a webhook event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -139,7 +161,11 @@ pub struct WebhookDelivery {
     pub environment: String,
     /// Target URL.
     pub url: String,
-    /// The JSON payload that was sent.
+    /// Only on a delivery to your webhooks for an event of a workspace that
+    /// uses your plan: that workspace.
+    #[serde(default)]
+    pub workspace_id: Option<String>,
+    /// The JSON payload that was sent (a [`WebhookEvent`]).
     #[serde(default)]
     pub payload: Option<Value>,
     /// HTTP status code returned by the target, if any.

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0
+
+Aligns the SDK with API contract 0.7.0 (128 operations): workspaces. No method, type or field was removed or renamed, and a client without a workspace sends the same requests as before.
+
+### Added
+
+- `workspaces().{create, list, iterate, get, update, usage}`, with `Workspace`, `WorkspaceCreateParams`, `WorkspaceUpdateParams`, `WorkspaceListParams`, `WorkspaceUsageReport` and `WorkspaceUsageRow`. Needs a `full_access` key; creating needs an active paid plan.
+- Header `Corvo-Workspace`: `CorvoBuilder::workspace_id`, `Corvo::with_workspace` and `Corvo::without_workspace`. Never sent on `/workspaces*`, `/plans` or health routes. A blank id is a `CorvoError::Config`.
+- `Corvo` is `Clone`.
+- `WebhookEvent` (with `workspace_id`), `WebhookDelivery.workspace_id` and `QuotaStatus.shared`.
+- The vendored contract is now 0.7.0 (`spec/openapi.json`, with its `CHANGELOG.md` and `README.md`).
+- Error codes `ERROR_WORKSPACE_*` and `ERROR_ACCOUNT_DELETION_PENDING` arrive in `CorvoError::Api`. `QuotaStatus.reason` can be `workspace_limit_reached` and `CreditTransaction.source` can be `shared` (both are strings).
+
+### Notes
+
+- New public fields on `WebhookDelivery` and `QuotaStatus` mean that a struct literal (or an exhaustive pattern) of them without `..` no longer compiles.
+
 ## 0.6.0
 
 Aligns the SDK with API contract 0.6.0 (123 operations), including the contract changes of 0.5.0 and the unreleased ones published with it. No method was removed or changed. There is no 0.5.0 of this crate.

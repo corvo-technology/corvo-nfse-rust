@@ -55,6 +55,7 @@ pub use resources::{
     DpsSequenceResource, FiscalPortal, FiscalProfiles, Health, Imports, IntegrationConnections,
     IntegrationOperations, Integrations, InvoicePackage, Invoices, MeiLimitResource,
     NfeMarketplaces, Plans, Schedules, ServiceFavorites, ServiceTaxProfiles, Settings, Webhooks,
+    Workspaces,
 };
 pub use transport::{DownloadedFile, Paginator};
 pub use types::*;
