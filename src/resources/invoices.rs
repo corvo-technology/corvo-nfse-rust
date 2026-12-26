@@ -591,6 +591,11 @@ fn all_list_query(params: &InvoiceListAllParams) -> Vec<(String, String)> {
     push_query(&mut query, "companyId", params.company_id.clone());
     push_query(&mut query, "status", params.status.clone());
     push_query(&mut query, "externalId", params.external_id.clone());
+    push_query(
+        &mut query,
+        "origin",
+        params.origin.map(|o| o.as_str().to_owned()),
+    );
     push_query(&mut query, "from", params.from.clone());
     push_query(&mut query, "to", params.to.clone());
     push_query(&mut query, "limit", params.limit.map(|l| l.to_string()));

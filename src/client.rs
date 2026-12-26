@@ -22,6 +22,7 @@ use crate::resources::plans::Plans;
 use crate::resources::schedules::Schedules;
 use crate::resources::service_favorites::ServiceFavorites;
 use crate::resources::webhooks::Webhooks;
+use crate::resources::{MeiLimitResource, NfeMarketplaces, Settings};
 use crate::transport::Transport;
 
 /// Default public API base URL (production).
@@ -178,6 +179,21 @@ impl Corvo {
     /// Status of the national NFS-e portal.
     pub fn fiscal_portal(&self) -> FiscalPortal<'_> {
         FiscalPortal::new(&self.transport)
+    }
+
+    /// Workspace settings of the office mode.
+    pub fn settings(&self) -> Settings<'_> {
+        Settings::new(&self.transport)
+    }
+
+    /// Yearly MEI revenue limit of a company.
+    pub fn mei_limit(&self) -> MeiLimitResource<'_> {
+        MeiLimitResource::new(&self.transport)
+    }
+
+    /// Marketplaces of a company (NF-e intermediary).
+    pub fn nfe_marketplaces(&self) -> NfeMarketplaces<'_> {
+        NfeMarketplaces::new(&self.transport)
     }
 
     /// Health checks (no API key required).

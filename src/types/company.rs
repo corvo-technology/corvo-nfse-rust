@@ -151,6 +151,14 @@ pub struct CompanyUpdateParams {
     /// Postal address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub address: Option<CompanyAddressInput>,
+    /// Certificate the company issues with (office or its own); `Some(None)`
+    /// detaches an office certificate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_id: Option<Option<String>>,
+    /// Date the CNPJ opened (`YYYY-MM-DD`), for the MEI limit; `Some(None)`
+    /// removes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_date: Option<Option<String>>,
 }
 
 /// A company (invoice emitter) registered with Corvo.
@@ -235,6 +243,24 @@ pub struct Company {
     /// Setup steps still missing before the company can issue
     /// (`municipality_code`, `certificate`).
     pub setup_gaps: Vec<String>,
+    /// Certificate the company issues with: its own or an office one.
+    #[serde(default)]
+    pub certificate_id: Option<String>,
+    /// DPS series (1 to 99999).
+    #[serde(default)]
+    pub dps_series: Option<String>,
+    /// Date the CNPJ opened (`YYYY-MM-DD`).
+    #[serde(default)]
+    pub opening_date: Option<String>,
+    /// Office mode: `unknown`, `ok` or `problem`.
+    #[serde(default)]
+    pub proxy_status: Option<String>,
+    /// When `proxy_status` was last confirmed (RFC 3339).
+    #[serde(default)]
+    pub proxy_checked_at: Option<String>,
+    /// Why the government last refused the office, while `problem`.
+    #[serde(default)]
+    pub proxy_last_error: Option<String>,
 }
 
 /// The municipality's adhesion to the national NFS-e system (`municipalityAgreement`).
@@ -256,4 +282,85 @@ pub struct RegistryWarning {
     pub code: String,
     /// Human-readable message.
     pub message: String,
+}
+
+/// Fields of a new company that are not in [`CompanyCreateParams`], sent by
+/// [`Companies::create_with`](crate::Companies::create_with).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanyCreateOptions {
+    /// Date the CNPJ opened (`YYYY-MM-DD`): the MEI limit of the first year is
+    /// proportional to the months open. Filled from the CNPJ registry when
+    /// left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_date: Option<String>,
+    /// DPS series to start with (1 to 99999); the workspace default otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dps_series: Option<String>,
+}
+
+/// One row of [`Companies::create_batch`](crate::Companies::create_batch).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompanyBatchItem {
+    /// CNPJ, with or without punctuation.
+    pub cnpj: String,
+    /// Tax regime; taken from the CNPJ registry when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regime: Option<TaxRegime>,
+    /// Simples Nacional only: effective total rate (%) of the DAS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aliquota: Option<String>,
+}
+
+impl CompanyBatchItem {
+    /// A row with the CNPJ only.
+    pub fn new(cnpj: impl Into<String>) -> Self {
+        Self {
+            cnpj: cnpj.into(),
+            ..Self::default()
+        }
+    }
+}
+
+/// Body of [`Companies::create_batch`](crate::Companies::create_batch).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanyBatchParams {
+    /// Companies to register, 1 to 100.
+    pub items: Vec<CompanyBatchItem>,
+    /// Office certificate every company of the call will issue with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_id: Option<String>,
+}
+
+/// The answer for one row of a company batch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanyBatchRow {
+    /// CNPJ of the row, without punctuation.
+    pub cnpj: String,
+    /// `created`, `exists` or `error`.
+    pub status: String,
+    /// The company, when it was created.
+    #[serde(default)]
+    pub company_id: Option<String>,
+    /// Why the row failed, for example `CNPJ_INVALID` or `QUOTA_EXCEEDED`.
+    #[serde(default)]
+    pub code: Option<String>,
+    /// Human-readable message.
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+/// Result of [`Companies::create_batch`](crate::Companies::create_batch).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompanyBatchResult {
+    /// One answer per row, in the order sent.
+    pub results: Vec<CompanyBatchRow>,
+    /// Rows registered.
+    pub created: i64,
+    /// Rows the workspace already had.
+    pub exists: i64,
+    /// Rows that failed.
+    pub errors: i64,
 }

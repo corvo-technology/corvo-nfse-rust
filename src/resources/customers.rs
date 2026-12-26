@@ -39,7 +39,9 @@ impl<'c> Customers<'c> {
         )
     }
 
-    /// Get a saved customer by CPF or CNPJ, digits only (`GET /customers/:tax_id`).
+    /// Get a saved customer by CPF or CNPJ without punctuation, or by `id` for a
+    /// customer abroad (`GET /customers/:tax_id`). The same applies to
+    /// [`update`](Self::update) and [`remove`](Self::remove).
     pub async fn get(&self, tax_id: &str) -> Result<SavedCustomer, CorvoError> {
         let spec = RequestSpec::get(&format!("/customers/{}", encode(tax_id)));
         self.transport.request_json(&spec).await

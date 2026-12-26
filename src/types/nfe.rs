@@ -394,6 +394,14 @@ pub struct NfeCreateParams {
     /// an NF-e.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<InvoiceOptions>,
+    /// Buyer presence: 1 in person, 2 internet, 3 phone, 4 delivery, 5 in
+    /// person outside the store, 9 other. Defaults to 2 with an `intermediary`,
+    /// else 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ind_pres: Option<u8>,
+    /// Marketplace where the sale was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intermediary: Option<NfeIntermediary>,
 }
 
 impl NfeCreateParams {
@@ -855,6 +863,9 @@ pub struct NfeAccepted {
     /// `true` when this is the answer of an earlier request.
     #[serde(default)]
     pub replayed: Option<bool>,
+    /// Set when the note passes the yearly MEI limit; it is not blocked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<crate::types::mei::MeiLimitWarning>,
 }
 
 /// The answer of an off-line NFC-e (`contingency: offline`): `201` with the
@@ -1056,6 +1067,27 @@ pub struct InvoiceSummary {
     pub issued_at: Option<String>,
     /// Creation timestamp (RFC 3339).
     pub created_at: String,
+    /// Who the note is for.
+    #[serde(default)]
+    pub customer_name: Option<String>,
+    /// The service (NFS-e) or the first item (NF-e, NFC-e).
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Number of items (NF-e and NFC-e).
+    #[serde(default)]
+    pub item_count: Option<i64>,
+    /// When a scheduled note is released (RFC 3339).
+    #[serde(default)]
+    pub scheduled_for: Option<String>,
+    /// NFS-e only: what the national portal says of the note.
+    #[serde(default)]
+    pub portal_flag: Option<String>,
+    /// Only on `rejected`, `denied` and `failed`.
+    #[serde(default)]
+    pub error_code: Option<String>,
+    /// Message of the error.
+    #[serde(default)]
+    pub error_message: Option<String>,
 }
 
 /// An NF-e or NFC-e in the overview: a short line.
@@ -1193,6 +1225,9 @@ pub struct InvoiceListAllParams {
     pub limit: Option<u16>,
     /// Opaque cursor from a previous page.
     pub cursor: Option<String>,
+    /// Only notes that came from here. With every type the API accepts
+    /// `integration`, `schedule` and `import` only.
+    pub origin: Option<InvoiceOrigin>,
 }
 
 /// Request to void a range of numbers
@@ -1307,6 +1342,9 @@ pub struct NfeValidation {
     /// The preview XML, with `includeXml`.
     #[serde(default)]
     pub xml: Option<String>,
+    /// Set when the note passes the yearly MEI limit; it is not blocked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<crate::types::mei::MeiLimitWarning>,
 }
 
 /// One state registration (IE) of a CNPJ at the SEFAZ.
@@ -1442,4 +1480,55 @@ pub struct InvoiceEmailParams {
     /// working.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regenerate_link: Option<bool>,
+}
+
+/// The marketplace of an NF-e sale (`infIntermed`). Not allowed with
+/// `ind_pres` 5.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NfeIntermediary {
+    /// CNPJ of the platform.
+    pub cnpj: String,
+    /// Your seller id there (`idCadIntTran`, 2 to 60 characters).
+    pub id: String,
+}
+
+/// A marketplace saved for a company.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NfeMarketplace {
+    /// Unique id.
+    pub id: String,
+    /// Company it belongs to.
+    pub company_id: String,
+    /// How you call it.
+    pub name: String,
+    /// CNPJ of the platform, without punctuation.
+    pub cnpj: String,
+    /// Your store id there.
+    pub store_id: String,
+    /// Creation timestamp (RFC 3339).
+    pub created_at: String,
+}
+
+impl NfeMarketplace {
+    /// The `intermediary` of an NF-e sold on this marketplace.
+    pub fn intermediary(&self) -> NfeIntermediary {
+        NfeIntermediary {
+            cnpj: self.cnpj.clone(),
+            id: self.store_id.clone(),
+        }
+    }
+}
+
+/// Body of [`NfeMarketplaces::save`](crate::NfeMarketplaces::save). The same
+/// CNPJ updates the saved one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NfeMarketplaceSaveParams {
+    /// How you call it (up to 60 characters).
+    pub name: String,
+    /// CNPJ of the platform; punctuation is accepted.
+    pub cnpj: String,
+    /// Your store id there (2 to 60 characters).
+    pub store_id: String,
 }

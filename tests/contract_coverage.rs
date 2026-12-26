@@ -569,6 +569,68 @@ const IMPLEMENTED: &[(&str, &str, &str, &str)] = &[
         "/invoices/{id}",
         "invoices.resubmit_nfe",
     ),
+    (
+        "certificates_listOffice",
+        "GET",
+        "/certificates",
+        "certificates.list_office",
+    ),
+    (
+        "certificates_uploadOffice",
+        "POST",
+        "/certificates",
+        "certificates.upload_office",
+    ),
+    (
+        "certificates_replaceOffice",
+        "POST",
+        "/certificates/{id}/replace",
+        "certificates.replace_office",
+    ),
+    (
+        "certificates_removeOffice",
+        "DELETE",
+        "/certificates/{id}",
+        "certificates.remove_office",
+    ),
+    (
+        "companies_createBatch",
+        "POST",
+        "/companies/batch",
+        "companies.create_batch",
+    ),
+    ("settings_get", "GET", "/settings", "settings.get"),
+    ("settings_update", "PATCH", "/settings", "settings.update"),
+    (
+        "meiLimit_get",
+        "GET",
+        "/companies/{id}/mei-limit",
+        "mei_limit.get",
+    ),
+    (
+        "meiLimit_setManualRevenue",
+        "PUT",
+        "/companies/{id}/mei-limit/manual-revenue",
+        "mei_limit.set_manual_revenue",
+    ),
+    (
+        "nfeMarketplaces_list",
+        "GET",
+        "/companies/{companyId}/nfe-marketplaces",
+        "nfe_marketplaces.list",
+    ),
+    (
+        "nfeMarketplaces_save",
+        "POST",
+        "/companies/{companyId}/nfe-marketplaces",
+        "nfe_marketplaces.save",
+    ),
+    (
+        "nfeMarketplaces_delete",
+        "DELETE",
+        "/companies/{companyId}/nfe-marketplaces/{marketplaceId}",
+        "nfe_marketplaces.remove",
+    ),
 ];
 
 fn spec() -> Value {
@@ -591,9 +653,9 @@ fn spec_operations() -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn spec_is_contract_0_4_0_with_111_operations() {
-    assert_eq!(spec()["info"]["version"], "0.4.0");
-    assert_eq!(spec_operations().len(), 111);
+fn spec_is_contract_0_6_0_with_123_operations() {
+    assert_eq!(spec()["info"]["version"], "0.6.0");
+    assert_eq!(spec_operations().len(), 123);
 }
 
 #[test]
@@ -624,16 +686,22 @@ fn the_table_has_no_unknown_operation_and_matches_method_and_path() {
 
 #[test]
 fn every_sdk_method_in_the_table_exists() {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/resources");
-    let mut source = String::new();
-    for entry in fs::read_dir(dir).unwrap() {
-        source.push_str(&fs::read_to_string(entry.unwrap().path()).unwrap());
-    }
     for (id, _, _, sdk) in IMPLEMENTED {
+        let mut parts = sdk.split('.');
+        let resource = parts.next().unwrap();
         let name = sdk.rsplit('.').next().unwrap();
+        // Resources that share a file.
+        let file = match resource {
+            "cnpj" => "customers",
+            "service_tax_profiles" => "fiscal_profiles",
+            "integration_connections" | "integration_operations" => "integrations",
+            other => other,
+        };
+        let path = format!("{}/src/resources/{file}.rs", env!("CARGO_MANIFEST_DIR"));
+        let source = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
         assert!(
             source.contains(&format!("pub async fn {name}(")),
-            "{id}: `pub async fn {name}` not found in src/resources"
+            "{id}: `pub async fn {name}` not found in {path}"
         );
     }
 }

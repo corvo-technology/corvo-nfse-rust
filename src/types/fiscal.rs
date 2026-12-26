@@ -143,7 +143,7 @@ pub struct FiscalProfileUpsertParams {
     /// Simples Nacional enrollment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simple_national: Option<bool>,
-    /// `SN` (or `null`).
+    /// `SN`, `ISS_MUNICIPAL` (or `null`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simples_apuracao: Option<Option<SimplesApuracao>>,
     /// Special tax regime (`0` to `6`, or `null`).
@@ -242,6 +242,24 @@ pub struct ServiceTaxProfile {
     pub withholding_rates: WithholdingRates,
     /// Creation timestamp (RFC 3339).
     pub created_at: String,
+    /// PIS/Cofins CST sent with zeroed amounts.
+    #[serde(default)]
+    pub pis_cofins_cst: Option<String>,
+    /// Approximate tax load (Lei 12.741/2012).
+    #[serde(default)]
+    pub approximate_tax_rates: Option<ApproximateTaxRates>,
+}
+
+/// Approximate tax load in percent (Lei 12.741/2012, for example IBPT).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApproximateTaxRates {
+    /// Federal part.
+    pub federal: String,
+    /// State part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// Municipal part.
+    pub municipal: String,
 }
 
 /// Parameters for creating a service tax profile.
@@ -302,6 +320,12 @@ pub struct ServiceTaxProfileCreateParams {
     /// Withholding rates, by tax name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub withholding_rates: Option<BTreeMap<String, String>>,
+    /// PIS/Cofins CST: 04, 06, 07, 08, 09, 49 or 99.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pis_cofins_cst: Option<String>,
+    /// Approximate tax load in percent, used instead of the Simples rate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approximate_tax_rates: Option<ApproximateTaxRates>,
 }
 
 impl ServiceTaxProfileCreateParams {
@@ -331,6 +355,8 @@ impl ServiceTaxProfileCreateParams {
             regime_applicability: None,
             withholding_policy: None,
             withholding_rates: None,
+            pis_cofins_cst: None,
+            approximate_tax_rates: None,
         }
     }
 }
@@ -396,6 +422,13 @@ pub struct ServiceTaxProfileUpdateParams {
     /// Withholding rates, by tax name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub withholding_rates: Option<BTreeMap<String, String>>,
+    /// PIS/Cofins CST: 04, 06, 07, 08, 09, 49 or 99; `Some(None)` removes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pis_cofins_cst: Option<Option<String>>,
+    /// Approximate tax load in percent, used instead of the Simples rate; `Some(None)`
+    /// removes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approximate_tax_rates: Option<Option<ApproximateTaxRates>>,
 }
 
 /// The DPS numbering of a company.

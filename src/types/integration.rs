@@ -415,6 +415,10 @@ pub struct IntegrationOperationDetail {
     pub last_error: Option<String>,
     /// Whether the invoice would be e-mailed to the customer.
     pub send_email: bool,
+    /// `true` when the platform names a subscription that always bills the same
+    /// customer, so confirming the customer also covers its next charges.
+    #[serde(default)]
+    pub remembers_customer: bool,
 }
 
 /// Address to complete a sale ([`ResolveOperationParams`]).
