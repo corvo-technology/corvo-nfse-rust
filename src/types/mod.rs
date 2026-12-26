@@ -48,6 +48,7 @@ pub mod schedule;
 pub mod service_favorite;
 pub mod settings;
 pub mod webhook;
+pub mod workspace;
 
 pub use accountant::*;
 pub use billing::*;
@@ -67,3 +68,4 @@ pub use schedule::*;
 pub use service_favorite::*;
 pub use settings::*;
 pub use webhook::*;
+pub use workspace::*;

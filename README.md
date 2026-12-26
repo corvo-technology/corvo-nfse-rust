@@ -8,13 +8,13 @@
 - **Safe retries.** Issuing an invoice and sending an email accept an idempotency key.
 - **Webhook signature check** in constant time.
 
-Full API reference: <https://corvo.tech/en/docs>. Machine-readable contract (OpenAPI 0.6.0): <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json`.
+Full API reference: <https://corvo.tech/en/docs>. Machine-readable contract (OpenAPI 0.7.0): <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json`.
 
 ## Install
 
 ```toml
 [dependencies]
-corvo-nfse = "0.6"
+corvo-nfse = "0.7"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -339,6 +339,49 @@ let service = InvoiceServiceInput {
 };
 ```
 
+### Workspaces (one for each client)
+
+A workspace keeps its own companies, invoices, customers and webhooks, and uses your plan. You need a `full_access` key and an **active paid plan** (with a test key too).
+
+```rust
+use corvo_nfse::*;
+
+// 1. Create a workspace for a client. The same external_id again returns the same one.
+let mut params = WorkspaceCreateParams::new("Cliente Exemplo");
+params.external_id = Some("cliente-1".into());
+params.monthly_limit = Some(100);
+let workspace = corvo.workspaces().create(&params, Some("cliente-1")).await?; // no API key is created
+
+// 2. Store workspace.id next to the client in your database.
+
+// 3. Issue an invoice for it: same key, a client bound to the workspace.
+let client = corvo.with_workspace(workspace.id.as_str()); // `corvo` does not change
+let invoice = client
+    .invoices()
+    .create(
+        &InvoiceCreateParams {
+            company_tax_id: Some("11222333000181".into()), // a company registered in that workspace
+            service: InvoiceServiceInput { description: Some("Consultoria".into()), ..Default::default() },
+            amount: 150.50,
+            competence_date: "2026-12-26".into(),
+            ..Default::default()
+        },
+        Some("cliente-1-pedido-1"),
+    )
+    .await?;
+
+// 4. Read the usage of your plan and of each workspace.
+let usage = corvo.workspaces().usage().await?;
+for row in &usage.workspaces {
+    println!("{}: {} used, {:?} left", row.name, row.used, row.remaining);
+}
+
+// Change the limit: Some(None) removes it, leaving the field None keeps it.
+corvo.workspaces().update(&workspace.id, &WorkspaceUpdateParams { monthly_limit: Some(None), ..Default::default() }).await?;
+```
+
+Something of another workspace answers **404**, like something that does not exist. To send the header on every call of a client, use `Corvo::builder().workspace_id(id)`; `without_workspace()` goes back to the workspace of the key. The `/workspaces*`, `/plans` and health routes never send it. A webhook event says where it happened in `WebhookEvent::workspace_id`. Errors are `CorvoError::Api` with codes such as `ERROR_WORKSPACE_PLAN_REQUIRED` and `ERROR_WORKSPACE_NOT_FOUND`.
+
 ### Cancel an invoice
 
 `cancel` takes a reason (`IssueError`, `ServiceNotProvided` or `Other`) and an optional description. To cancel an `authorized` invoice, or one still `processing`, the API requires a description of 15 to 255 characters; for a `queued` invoice it is optional.
@@ -410,11 +453,12 @@ if verify_signature(&raw_body, signature_header, "whsec_…") {
 
 ## Resources
 
-All 123 operations of the contract are covered (`tests/contract_coverage.rs` checks them against `spec/openapi.json`).
+All 128 operations of the contract are covered (`tests/contract_coverage.rs` checks them against `spec/openapi.json`).
 
 | Namespace | Operations |
 |---|---|
 | `corvo.companies()` | `create`, `create_with`, `create_batch`, `list_by_proxy_status`, `iterate_by_proxy_status`, `list`, `iterate`, `get`, `update`, `remove`, `nfe_settings`, `update_nfe_settings` |
+| `corvo.workspaces()` | `create`, `list`, `iterate`, `get`, `update`, `usage` |
 | `corvo.certificates()` | `upload`, `list`, `remove`, `list_office`, `upload_office`, `replace_office`, `remove_office` |
 | `corvo.settings()` / `corvo.mei_limit()` | `get`, `update` / `get`, `set_manual_revenue` |
 | `corvo.nfe_marketplaces()` | `list`, `save`, `remove` |
@@ -447,7 +491,7 @@ Changing plans and the billing portal exist only in the dashboard, so they are n
 
 ## Behavior
 
-- **Auth.** Every request sends `X-API-Key`. Keys are `corvo_test_...` or `corvo_live_...` and belong to one account and environment; the key decides the environment.
+- **Auth.** Every request sends `X-API-Key`. Keys are `corvo_test_...` or `corvo_live_...` and belong to one account and environment; the key decides the environment. The optional `Corvo-Workspace` header picks a workspace (see Workspaces).
 - **Plans.** Plan slugs are `free`, `solo`, `equipe`, `empresa` and `escala` (plus `self-hosted`): treat the slug as an open string and read the allowances from the plan.
 - **Environment.** Webhooks and integration connections are tied to the environment of the key that created them: manage live ones with a `corvo_live_` key. Webhook URLs on private networks are refused.
 - **Responses.** Single resources and list items come back as the API's `data`; lists add `pagination`. Optional fields are `Option<_>`.

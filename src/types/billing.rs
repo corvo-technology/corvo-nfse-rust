@@ -117,7 +117,7 @@ pub struct QuotaStatus {
     /// Whether the tenant can currently emit.
     pub can_emit: bool,
     /// Why it cannot: `no_credits`, `daily_limit_exceeded`,
-    /// `company_limit_exceeded` or `plan_blocked`.
+    /// `company_limit_exceeded`, `plan_blocked` or `workspace_limit_reached`.
     #[serde(default)]
     pub reason: Option<String>,
     /// Credits remaining.
@@ -143,4 +143,8 @@ pub struct QuotaStatus {
     /// Loose notes (avulso) bought separately.
     #[serde(default)]
     pub avulso_balance: i64,
+    /// `true` when the workspace spends the notes of another workspace; the
+    /// figures are its own.
+    #[serde(default)]
+    pub shared: bool,
 }

@@ -22,8 +22,9 @@ use crate::resources::plans::Plans;
 use crate::resources::schedules::Schedules;
 use crate::resources::service_favorites::ServiceFavorites;
 use crate::resources::webhooks::Webhooks;
+use crate::resources::workspaces::Workspaces;
 use crate::resources::{MeiLimitResource, NfeMarketplaces, Settings};
-use crate::transport::Transport;
+use crate::transport::{workspace_header, Transport};
 
 /// Default public API base URL (production).
 pub const DEFAULT_BASE_URL: &str = "https://api.corvo.tech";
@@ -45,7 +46,9 @@ pub const DEFAULT_BASE_URL: &str = "https://api.corvo.tech";
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Debug)]
+///
+/// Cloning is cheap: clones share the connection pool.
+#[derive(Debug, Clone)]
 pub struct Corvo {
     transport: Transport,
 }
@@ -74,6 +77,48 @@ impl Corvo {
     /// Start building a client with explicit options.
     pub fn builder() -> CorvoBuilder {
         CorvoBuilder::default()
+    }
+
+    /// A client that acts in the workspace `workspace_id` (header
+    /// `Corvo-Workspace`), sharing this one's connections and key. This client
+    /// does not change.
+    ///
+    /// It replaces the default of
+    /// [`CorvoBuilder::workspace_id`] and is also the per-call form. The key
+    /// must be `full_access`; a workspace that does not use your plan answers
+    /// 404. The `/workspaces*`, `/plans` and health routes never send the
+    /// header. A blank or malformed id makes the calls fail with
+    /// [`CorvoError::Config`], without sending anything.
+    ///
+    /// ```no_run
+    /// # async fn run(corvo: corvo_nfse::Corvo) -> Result<(), corvo_nfse::CorvoError> {
+    /// let id = "11111111-1111-4111-8111-111111111111";
+    /// // One call:
+    /// let invoice = corvo.with_workspace(id).invoices().get("inv_1").await?;
+    ///
+    /// // Several calls, or a paginator: keep the derived client.
+    /// let client = corvo.with_workspace(id);
+    /// let companies = client.companies().iterate(Default::default()).collect().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn with_workspace(&self, workspace_id: impl Into<String>) -> Corvo {
+        Corvo {
+            transport: self.transport.with_workspace(Some(workspace_id.into())),
+        }
+    }
+
+    /// A client that sends no `Corvo-Workspace` header, so it acts in the
+    /// workspace of the key, even when this one has a default.
+    pub fn without_workspace(&self) -> Corvo {
+        Corvo {
+            transport: self.transport.with_workspace(None),
+        }
+    }
+
+    /// Workspaces that use your plan. Never sends `Corvo-Workspace`.
+    pub fn workspaces(&self) -> Workspaces<'_> {
+        Workspaces::new(&self.transport)
     }
 
     /// Companies (emitters) resource.
@@ -214,9 +259,19 @@ pub struct CorvoBuilder {
     prefix: Option<String>,
     timeout: Option<Duration>,
     allow_insecure_http: bool,
+    workspace_id: Option<String>,
 }
 
 impl CorvoBuilder {
+    /// Act in this workspace by default (header `Corvo-Workspace`), in every
+    /// call whose route accepts it. Without it the workspace of the key is
+    /// used. There is no environment variable for it. See
+    /// [`Corvo::with_workspace`].
+    pub fn workspace_id(mut self, workspace_id: impl Into<String>) -> Self {
+        self.workspace_id = Some(workspace_id.into());
+        self
+    }
+
     /// Set the API key (`corvo_test_…` / `corvo_live_…`).
     pub fn api_key(mut self, api_key: impl Into<String>) -> Self {
         self.api_key = Some(api_key.into());
@@ -273,6 +328,11 @@ impl CorvoBuilder {
             self.timeout.map(|t| t.as_millis() as u64),
             self.allow_insecure_http,
         )?;
-        Ok(Corvo { transport })
+        if let Some(id) = &self.workspace_id {
+            workspace_header(id)?;
+        }
+        Ok(Corvo {
+            transport: transport.with_workspace(self.workspace_id),
+        })
     }
 }
