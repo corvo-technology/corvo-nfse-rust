@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.0
+
+Aligns the SDK with API contract 0.6.0 (123 operations), including the contract changes of 0.5.0 and the unreleased ones published with it. No method was removed or changed. There is no 0.5.0 of this crate.
+
+### Added
+
+- Office mode: `settings().{get, update}`, `certificates().{list_office, upload_office, replace_office, remove_office}`, `companies().{create_batch, create_with, list_by_proxy_status, iterate_by_proxy_status}` and `dps_sequence().set_series`.
+- MEI yearly limit: `mei_limit().{get, set_manual_revenue}`, and `warnings` on `Invoice`, `NfeAccepted` and `NfeValidation`.
+- NF-e marketplaces: `nfe_marketplaces().{list, save, remove}`; `ind_pres` and `intermediary` on `NfeCreateParams`.
+- `Company`: `certificate_id`, `dps_series`, `opening_date`, `proxy_status`, `proxy_checked_at`, `proxy_last_error`; `CompanyUpdateParams`: `certificate_id`, `opening_date`.
+- `Certificate.purpose`; `Invoice.certificate` and `authorized_by`; `CnpjProfile.opening_date`; `SavedCustomer.id` and `foreign`.
+- Foreign trade (`InvoiceServiceInput.foreign_trade`, also in the service snapshot); `number`, `complement`, `district` and `city_code` on the customer address of an invoice.
+- Service tax profiles: `pis_cofins_cst` and `approximate_tax_rates`.
+- `InvoiceSummary`: `customer_name`, `description`, `item_count`, `scheduled_for`, `portal_flag`, `error_code`, `error_message`; `InvoiceListAllParams.origin`.
+- `IntegrationOperationDetail.remembers_customer`.
+
+### Changed
+
+- `SavedCustomer.tax_id` is empty for a customer abroad, and `Certificate.company_id` is empty for an office certificate (both are `null` on the wire). The type stays `String`.
+- `FiscalWarning.step` defaults to empty when the API names none.
+- The vendored `spec/openapi.json` and the contract-coverage test are now at 0.6.0 / 123 operations. The test looks for each method in the file of its own resource.
+
+### Notes
+
+- New public fields mean that a struct literal (or an exhaustive pattern) of an existing type without `..` no longer compiles; this affects `CompanyUpdateParams`, `NfeCreateParams`, `InvoiceListAllParams`, `InvoiceServiceInput`, `InvoiceCustomerAddressInput`, the service tax profile params and the response types. Use `..Default::default()` or the `new` constructors; method calls are unchanged. `CompanyCreateParams`, `CompanyListParams` and `DpsSequenceSetParams` did not change.
+- Error codes and the new status fields are open strings.
+
 ## 0.4.0
 
 Aligns the SDK with API contract 0.4.0 (111 operations): NF-e (model 55), NFC-e (model 65) and the rest. No public method was removed or changed.

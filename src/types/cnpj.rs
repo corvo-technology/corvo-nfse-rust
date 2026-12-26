@@ -57,6 +57,9 @@ pub struct CnpjProfile {
     /// match.
     #[serde(default)]
     pub suggested_service_code: Option<CnaeActivity>,
+    /// Date the CNPJ opened (`YYYY-MM-DD`), when the registry says.
+    #[serde(default)]
+    pub opening_date: Option<String>,
 }
 
 /// An activity (CNAE) or a service code: a code and its description.

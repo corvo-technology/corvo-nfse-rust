@@ -1,9 +1,14 @@
-//! Companies (emitters) resource: 5 ops + `iterate`.
+//! Companies (emitters) resource: CRUD, batch and NF-e settings, with `iterate`.
+
+use serde_json::Value;
 
 use crate::error::CorvoError;
 use crate::transport::{push_query, Paginator, RequestSpec, Unwrap};
 use crate::types::common::Paginated;
-use crate::types::company::{Company, CompanyCreateParams, CompanyUpdateParams};
+use crate::types::company::{
+    Company, CompanyBatchParams, CompanyBatchResult, CompanyCreateOptions, CompanyCreateParams,
+    CompanyUpdateParams,
+};
 use crate::types::nfe::{NfeSettings, NfeSettingsUpdateParams};
 
 /// Filters for listing companies.
@@ -29,6 +34,69 @@ impl<'c> Companies<'c> {
     pub async fn create(&self, params: &CompanyCreateParams) -> Result<Company, CorvoError> {
         let spec = RequestSpec::post("/companies").json(params)?;
         self.transport.request_json(&spec).await
+    }
+
+    /// [`create`](Self::create) with the opening date and the DPS series
+    /// (`POST /companies`).
+    pub async fn create_with(
+        &self,
+        params: &CompanyCreateParams,
+        options: &CompanyCreateOptions,
+    ) -> Result<Company, CorvoError> {
+        let encode_error = |e| CorvoError::Config(format!("failed to serialize request body: {e}"));
+        let mut body = serde_json::to_value(params).map_err(encode_error)?;
+        let extra = serde_json::to_value(options).map_err(encode_error)?;
+        if let (Some(body), Value::Object(extra)) = (body.as_object_mut(), extra) {
+            body.extend(extra);
+        }
+        let spec = RequestSpec::post("/companies").json(&body)?;
+        self.transport.request_json(&spec).await
+    }
+
+    /// Register up to 100 companies from their CNPJ (`POST /companies/batch`).
+    ///
+    /// Needs the office mode on. A bad row never stops the others: read the
+    /// `status` of each. The lookups take time, so consider a longer
+    /// [`timeout`](crate::CorvoBuilder::timeout) for large batches.
+    pub async fn create_batch(
+        &self,
+        params: &CompanyBatchParams,
+    ) -> Result<CompanyBatchResult, CorvoError> {
+        let spec = RequestSpec::post("/companies/batch").json(params)?;
+        self.transport.request_json(&spec).await
+    }
+
+    /// [`list`](Self::list) with only the companies in a power-of-attorney
+    /// status of the office mode: `unknown`, `ok` or `problem`
+    /// (`GET /companies?proxyStatus=`).
+    pub async fn list_by_proxy_status(
+        &self,
+        proxy_status: &str,
+        params: CompanyListParams,
+    ) -> Result<Paginated<Company>, CorvoError> {
+        let mut query = vec![("proxyStatus".to_owned(), proxy_status.to_owned())];
+        push_query(&mut query, "limit", params.limit.map(|l| l.to_string()));
+        push_query(&mut query, "cursor", params.cursor);
+        self.transport
+            .list_page("/companies", &query, Unwrap::None)
+            .await
+    }
+
+    /// Stream every company in a power-of-attorney status across pages.
+    pub fn iterate_by_proxy_status(
+        &self,
+        proxy_status: &str,
+        params: CompanyListParams,
+    ) -> Paginator<'c, Company> {
+        let mut query = vec![("proxyStatus".to_owned(), proxy_status.to_owned())];
+        push_query(&mut query, "limit", params.limit.map(|l| l.to_string()));
+        Paginator::new(
+            self.transport,
+            "/companies",
+            query,
+            Unwrap::None,
+            params.cursor,
+        )
     }
 
     /// List companies (`GET /companies`).

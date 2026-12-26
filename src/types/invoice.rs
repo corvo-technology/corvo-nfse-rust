@@ -146,6 +146,18 @@ pub struct InvoiceCustomerAddressInput {
     /// IBGE municipality code (7 digits).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub municipality_code: Option<String>,
+    /// Street number. Required, like `district`, when the ISS is withheld.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<String>,
+    /// Complement (up to 156 characters).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub complement: Option<String>,
+    /// District (bairro).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub district: Option<String>,
+    /// IBGE code of the customer city (7 digits).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city_code: Option<String>,
 }
 
 /// Why a foreign customer has no tax id (`noTaxIdReason`).
@@ -227,6 +239,9 @@ pub struct InvoiceServiceInput {
     /// Saved service tax profile to use.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub service_profile_id: Option<String>,
+    /// Foreign trade data; required with `customer.foreign`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foreign_trade: Option<ForeignTrade>,
 }
 
 /// When an invoice is issued.
@@ -344,6 +359,65 @@ pub struct InvoiceCreateParams {
     pub options: Option<InvoiceOptions>,
 }
 
+/// Foreign trade data of a service sold abroad (DPS `serv/comExt`). The codes
+/// are the ones of the national layout.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForeignTrade {
+    /// Service mode, `1` to `5`.
+    pub service_mode: String,
+    /// Relationship between provider and customer, `0` to `6`.
+    pub relationship: String,
+    /// 3 digit currency code of the Banco Central (`220` is USD).
+    pub currency: String,
+    /// Value in the foreign currency, at most 2 decimals.
+    pub amount_in_currency: f64,
+    /// Support mechanism of the provider, `01` to `08`.
+    pub support_mechanism_provider: String,
+    /// Support mechanism of the customer, `01` to `26`.
+    pub support_mechanism_taker: String,
+    /// Temporary movement of goods, `1` to `3`.
+    pub temporary_goods_movement: String,
+    /// Import declaration; required when `temporary_goods_movement` is `2`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import_declaration_number: Option<String>,
+    /// Export registration; required when `temporary_goods_movement` is `3`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_registration_number: Option<String>,
+    /// `1` shares the note with the MDIC, `0` (default) does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send_to_mdic: Option<String>,
+    /// Exchange contract or proof of payment (NT 009 layout only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exchange_contract_number: Option<String>,
+    /// Invoice that proves the transaction (NT 009 layout only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invoice_number: Option<String>,
+    /// Country where the result of the service happened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result_country: Option<String>,
+}
+
+// Keeps `InvoiceServiceInput: Eq`; JSON has no NaN.
+impl Eq for ForeignTrade {}
+
+/// The certificate that signed a note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SigningCertificate {
+    /// Certificate id.
+    pub id: String,
+}
+
+/// The kind of requester of a note (never the id of a user or API key).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvoiceRequester {
+    /// Kind of requester.
+    #[serde(rename = "type")]
+    pub requester_type: String,
+    /// Readable name of the kind.
+    pub label: String,
+}
+
 /// City and state of a customer snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -399,6 +473,9 @@ pub struct InvoiceServiceSnapshot {
     /// Saved service tax profile used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_profile_id: Option<String>,
+    /// Foreign trade data sent in the DPS (free-form).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foreign_trade: Option<Value>,
 }
 
 /// Whether the e-mail to the customer was requested (`emailSnapshot`).
@@ -513,6 +590,16 @@ pub struct Invoice {
     /// Flag from the national portal.
     #[serde(default)]
     pub portal_flag: Option<PortalFlag>,
+    /// Certificate that signed the last attempt that reached the government.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<SigningCertificate>,
+    /// Who asked for the note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorized_by: Option<InvoiceRequester>,
+    /// Only on the answer that issues the note, when it passes the yearly MEI
+    /// limit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<crate::types::mei::MeiLimitWarning>,
 }
 
 /// Reason for cancelling an invoice.
@@ -809,7 +896,8 @@ pub struct FiscalWarning {
     pub code: String,
     /// Human-readable message.
     pub message: String,
-    /// Pipeline step that warned.
+    /// Pipeline step that warned (empty when the API names none).
+    #[serde(default)]
     pub step: String,
 }
 

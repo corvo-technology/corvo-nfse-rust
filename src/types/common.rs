@@ -51,3 +51,24 @@ pub struct Deleted {
     /// Always `true`.
     pub deleted: bool,
 }
+
+/// Reads a `null` text as empty, for fields that are `String` in this SDK and
+/// became nullable in the contract.
+pub(crate) fn null_as_empty<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// Writes an empty text back as `null` (the reverse of [`null_as_empty`]).
+pub(crate) fn empty_as_null<S>(value: &str, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    if value.is_empty() {
+        serializer.serialize_none()
+    } else {
+        serializer.serialize_str(value)
+    }
+}
